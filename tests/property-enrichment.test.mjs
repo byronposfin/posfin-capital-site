@@ -20,7 +20,7 @@ import {
   renderLorPdf,
 } from '../lib/lor-report.js';
 import { addressReady, propertyExtras, schedulePropertyEnrichment } from '../lib/property-enrichment-schedule.js';
-import { releaseLorVersion } from '../lib/property-enrichment-job.js';
+import { drainPropertyEnrichment, releaseLorVersion } from '../lib/property-enrichment-job.js';
 import worker from '../api/property-enrichment-worker.js';
 
 const subject = {
@@ -158,4 +158,25 @@ test('borrower surfaces do not receive the report, and release names only Byron,
   const res = { setHeader() {}, end() { status = this.statusCode; } };
   await worker({ method: 'POST', headers: {} }, res);
   assert.equal(status, 401);
+});
+
+test('the queue claim is one database call, not a filter the worker can miss', async () => {
+  const calls = [];
+  const fetcher = async (url, options = {}) => {
+    calls.push({ url, body: options.body || '' });
+    if (String(url).includes('claim_property_enrichment')) {
+      return { ok: true, text: async () => '[]' };
+    }
+    return { ok: false, text: async () => '' };
+  };
+  const drained = await drainPropertyEnrichment({
+    env: { FF_SUPABASE_URL: 'https://example.supabase.co', FF_ALERT_SERVICE_KEY: 'service-key' },
+    fetcher,
+    limit: 1,
+  });
+  assert.equal(drained.ok, true);
+  assert.equal(drained.ran, 0);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/rpc\/claim_property_enrichment$/);
+  assert.match(calls[0].body, /"p_limit":1/);
 });

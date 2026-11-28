@@ -7,6 +7,7 @@ import {
 } from '../lib/el-lor-html.js';
 import { loadSeed } from '../lib/el-lor-seed.js';
 import { sharedElLorStore } from '../lib/el-lor-store.js';
+import { lorLockApplies, releasedLorForRef } from '../lib/lor-lock.js';
 import { supabaseAccessToken } from '../lib/staff-auth.js';
 
 const NOTICES = new Set([
@@ -82,6 +83,12 @@ export async function handleElLorDesk(req, res, deps = {}) {
       const ref = caseRefOf(queryOf(req), fields);
       const row = ref ? store.seedRow(ref) : null;
       if (!row) return sendHtml(res, 404, renderElLorMessage('Not on this desk', 'That case reference is not on the desk.'));
+      if (lorLockApplies(fields.action)) {
+        const gate = await releasedLorForRef(env, ref, deps.fetch || fetch);
+        if (!gate.ok) {
+          return sendHtml(res, 409, renderElLorMessage('Report not released', 'A released Lending Options Report is required before this step.'));
+        }
+      }
       const result = runAction(store, row, fields, now, env, { sink: deps.networkLog });
       if (result.redirect) return redirect(res, result.redirect);
       if (result.status === 403 && result.error === 'owner_only') {
