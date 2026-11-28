@@ -124,7 +124,10 @@ test('the report is versioned, compliant, and does not use the internal name', (
   assert.deepEqual(diff.map((row) => row.field).sort(), ['form_stage', 'loan_amount']);
   const again = buildLorModel({ snapshot: second, versionNo: 2, diff, reference: 'ENRICH-CHECK-1', createdAt: '2026-11-28T13:00:00.000Z' });
   assert.equal(again.compliance.ok, true, again.compliance.failures.join(','));
+  assert.match(first.text, /Version 1/);
+  assert.match(again.text, /Version 2/);
   assert.match(again.text, /loan_amount/);
+  assert.doesNotMatch(again.text, /Version 1/);
 });
 
 test('each report snapshot gets its own file, even at the same version number', () => {
