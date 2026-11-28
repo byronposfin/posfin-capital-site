@@ -16,6 +16,7 @@ import {
   buildLorModel,
   checkLorText,
   diffSnapshots,
+  lorStoragePath,
   renderLorPdf,
 } from '../lib/lor-report.js';
 import { addressReady, propertyExtras, schedulePropertyEnrichment } from '../lib/property-enrichment-schedule.js';
@@ -124,6 +125,13 @@ test('the report is versioned, compliant, and does not use the internal name', (
   const again = buildLorModel({ snapshot: second, versionNo: 2, diff, reference: 'ENRICH-CHECK-1', createdAt: '2026-11-28T13:00:00.000Z' });
   assert.equal(again.compliance.ok, true, again.compliance.failures.join(','));
   assert.match(again.text, /loan_amount/);
+});
+
+test('each report snapshot gets its own file, even at the same version number', () => {
+  const first = lorStoragePath('lead-1', 2, 'aaaaaaaaaaaaaaaa');
+  const second = lorStoragePath('lead-1', 2, 'bbbbbbbbbbbbbbbb');
+  assert.equal(first, 'lead-1/v2-aaaaaaaaaaaaaaaa.pdf');
+  assert.notEqual(first, second);
 });
 
 test('borrower surfaces do not receive the report, and release names only Byron, Chris or Lizzie', async () => {
