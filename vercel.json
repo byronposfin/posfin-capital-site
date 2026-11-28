@@ -243,6 +243,10 @@
     {
       "path": "/api/verify-forms",
       "schedule": "*/30 * * * *"
+    },
+    {
+      "path": "/api/property-enrichment-worker",
+      "schedule": "*/2 * * * *"
     }
   ]
 }

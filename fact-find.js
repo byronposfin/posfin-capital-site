@@ -451,7 +451,7 @@ async function submit(){
       if(j.testMode||looksLikeTestLead(collect())) namedTest=true;
       if(!(testMode||namedTest)&&metaLead.marketing!==false) trackMetaLead(metaLead.event_id);
       const summary=routeCard(collect())+renderScorecard(collect())+renderProperties(collect());
-      $("#ff").innerHTML='<h2>Your fact find is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p>'+summary+'<p><a href="/">Back to the home page</a></p>';
+      $("#ff").innerHTML='<h2>Your fact find is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p>'+summary+'<p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
       $("#submittedReference").textContent="Reference: "+j.reference+((testMode||namedTest)?" — test, excluded from live lead counts and alerts":"");
       window.scrollTo({top:0,behavior:"smooth"});
     } else {

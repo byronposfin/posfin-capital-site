@@ -28,6 +28,9 @@ import { POSFIN_PHONE_DISPLAY } from "../lib/contact.js";
 import { looksLikeTestLead, referencePrefix, responseTestMode } from "../lib/ff-test-lead.js";
 import { buildBrokaSpine } from "../lib/broka-spine.js";
 import { safeMetaLeadFromRequest } from "../lib/meta-capi.js";
+import { propertyExtras, schedulePropertyEnrichment } from "../lib/property-enrichment-schedule.js";
+
+export const maxDuration = 60;
 
 export const VERSION = "uk-v005-land-v12";
 export const CONSENT_VERSION = "uk-consent-v3-2026-11-28"; // bump whenever the consent wording on /fact-find changes
@@ -218,6 +221,7 @@ export default async function handler(req, res) {
       if (!row) throw new BackendError("save_failed", 502);
       if (row.status !== "draft") return send(res, 409, { ok: false, error: "already_submitted", reference: row.reference, message: "This fact find has already been submitted." });
       if (looksLikeTestLead(clean)) await markDeclaredTest(cfg, sha(code));
+      schedulePropertyEnrichment({ resumeHash: sha(code), reference: row.reference, answers: clean, extras: propertyExtras(body.answers), env: process.env });
       return send(res, 200, { ok: true, code: code.match(/.{4}/g).join("-"), isNew, reference: row.reference, step: row.step, savedAt: row.updated_at, testMode, fieldErrors: errors });
     }
     if (action === "load") {
@@ -260,6 +264,7 @@ export default async function handler(req, res) {
       metaLead: body && typeof body.meta_lead === "object" ? body.meta_lead : null,
       skip: testSubmission && !/^[A-Za-z0-9_-]{1,64}$/.test(testCode),
     });
+    schedulePropertyEnrichment({ resumeHash: sha(code), reference: r.reference, answers: clean, extras: propertyExtras(body.answers), env: process.env });
     return send(res, 200, { ok: true, reference: r.reference, submittedAt: r.submitted_at, testMode, alert, emailAlert, sheetAlert, ...(isLand(clean)?{answers:publicLandAnswers(clean),scorecard:clean.land_scorecard}:{}) });
   } catch (e) {
     const code = e instanceof BackendError ? e.code : "server_error";
