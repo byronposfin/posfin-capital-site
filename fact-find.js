@@ -9,7 +9,7 @@ import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-checklist"
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
 import * as S from "/lib/ff-schema.js?v=20261128-checklist";
-import { loanAmountSteps, nearestLoanStep, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM } from "/lib/ff-choices.js?v=20261128-checklist";
+import { loanAmountSteps, nearestLoanStep, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261128-checklist";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -168,7 +168,7 @@ function syncBranches(){
   for(const id of ["first_charge_lender","first_charge_balance"]){ const el=document.getElementById(id); if(!el) continue; el.disabled=noMortgage; el.parentElement.classList.toggle("hide", noMortgage); if(noMortgage) el.value=""; }
   const otherLender=$("#first_charge_lender_other");
   if(otherLender){ const show=!noMortgage && $("#first_charge_lender")?.value==="Other"; otherLender.disabled=!show; document.getElementById("first_charge_lender_other_wrap")?.classList.toggle("hide", !show); if(!show) otherLender.value=""; }
-  const inArrears=a.first_charge_status==="In arrears";
+  const inArrears=a.first_charge_status==="In arrears"||a.first_charge_status==="Enforcement, receivers or repossession action";
   const arrearsEl=$("#first_charge_arrears_amount");
   if(arrearsEl){ arrearsEl.disabled=!inArrears; arrearsEl.parentElement.classList.toggle("hide", !inArrears); if(!inArrears) arrearsEl.value=""; }
   const secondYes=a.second_charges==="Yes";
@@ -234,6 +234,11 @@ function updateFinancialReview(){productReview.innerHTML=routeCard(collect());pr
 $("#ff").addEventListener("input",updateFinancialReview);$("#ff").addEventListener("change",updateFinancialReview);
 
 function setupWidgets(){
+  if(!document.getElementById("arrears_included_in_balance")){
+    const kept=document.createElement("input");
+    kept.type="hidden"; kept.id="arrears_included_in_balance"; kept.name="arrears_included_in_balance";
+    $("#ff").append(kept);
+  }
   const steps=loanAmountSteps();
   const loan=document.getElementById("loan_amount");
   const list=document.getElementById("loan_amount_list");
@@ -294,12 +299,12 @@ function setAreaUnit(next){
   if(!entry||!unitEl) return;
   const prev=unitEl.value==="sqm"?"sqm":"sqft";
   if(prev===next) return;
-  const n=Number(entry.value.replace(/\D/g,""));
+  const n=parseAreaEntry(entry.value);
   unitEl.value=next;
   if(Number.isFinite(n) && n>0){
-    const sqft=prev==="sqm"?Math.round(n*SQFT_PER_SQM):n;
-    const shown=next==="sqm"?Math.round(sqft/SQFT_PER_SQM):sqft;
-    entry.value=shown.toLocaleString("en-GB");
+    const sqft=prev==="sqm"?n*SQFT_PER_SQM:n;
+    const shown=next==="sqm"?sqft/SQFT_PER_SQM:sqft;
+    entry.value=Math.round(shown).toLocaleString("en-GB");
   }
   entry.placeholder=next==="sqm"?"e.g. 110 m²":"e.g. 1,200 sq ft";
   document.querySelectorAll(".unit-toggle button").forEach(btn=>btn.setAttribute("aria-pressed", btn.dataset.unit===next?"true":"false"));
@@ -328,10 +333,10 @@ function syncFloorArea(){
   const entry=document.getElementById("square_footage_entry"), hidden=document.getElementById("square_footage"), unitEl=document.getElementById("floor_area_unit_entered");
   if(!entry||!hidden||!unitEl) return;
   const unit=unitEl.value==="sqm"?"sqm":"sqft";
-  const digits=entry.value.replace(/\D/g,"");
-  hidden.value=digits?(unit==="sqm"?String(Math.round(Number(digits)*SQFT_PER_SQM)):String(Number(digits))):"";
+  const sqft=areaToSqft(entry.value, unit);
+  hidden.value=Number.isFinite(sqft)?String(sqft):"";
 }
-function collect(){ syncFloorArea(); const a={}; for(const k of Object.keys(F)){ const el=document.getElementById(k); if(!el || el.disabled) continue; if(k==="test_mode_ack"&&!testMode) continue; if(F[k].t==="date") syncDob(k); if(F[k].t==="bool") a[k]=el.checked; else if(el.value) a[k]=el.value; } if(a.first_charge_status==="In arrears"){ a.arrears="Yes"; a.arrears_included_in_balance="Balance excludes arrears"; } else if(a.first_charge_status==="No mortgage"){ a.arrears="No"; a.first_charge_balance="0"; delete a.first_charge_lender; } else if(a.first_charge_status){ a.arrears="No"; delete a.first_charge_arrears_amount; a.arrears_included_in_balance="Balance excludes arrears"; } if(a.second_charge_provider) a.second_charge_lender=a.second_charge_provider; return cleanBranches({...a,...propertyEditor.collect(),...(landArchive?{inactive_land_answers:landArchive}:{})}); }
+function collect(){ syncFloorArea(); const a={}; for(const k of Object.keys(F)){ const el=document.getElementById(k); if(!el || el.disabled) continue; if(k==="test_mode_ack"&&!testMode) continue; if(F[k].t==="date") syncDob(k); if(F[k].t==="bool") a[k]=el.checked; else if(el.value) a[k]=el.value; } const arrearsStatus=a.first_charge_status==="In arrears"||a.first_charge_status==="Enforcement, receivers or repossession action"; const kept=document.getElementById("arrears_included_in_balance"); if(arrearsStatus){ a.arrears="Yes"; a.arrears_included_in_balance=a.arrears_included_in_balance==="Balance includes arrears"?"Balance includes arrears":"Balance excludes arrears"; } else if(a.first_charge_status==="No mortgage"){ a.arrears="No"; a.first_charge_balance="0"; delete a.first_charge_lender; delete a.first_charge_arrears_amount; delete a.arrears_included_in_balance; if(kept) kept.value=""; } else if(a.first_charge_status){ a.arrears="No"; delete a.first_charge_arrears_amount; delete a.arrears_included_in_balance; if(kept) kept.value=""; } if(a.second_charge_provider) a.second_charge_lender=a.second_charge_provider; return cleanBranches({...a,...propertyEditor.collect(),...(landArchive?{inactive_land_answers:landArchive}:{})}); }
 function fill(a){ a={...a,purpose:S.normalisePurpose(a?.purpose ?? a?.loanPurpose ?? a?.loan_purpose)}; if(a.exit_plan && !(S.O.exit_plan||[]).includes(a.exit_plan)){ a.exit_plan_other=a.exit_plan_other||a.exit_plan; a.exit_plan=EXIT_OTHER; } if(a.first_charge_status){ const mapped=mapChargeStatus(a.first_charge_status); a.first_charge_status=mapped; } landArchive=a?.inactive_land_answers||landArchive; for(const [k,v0] of Object.entries(a||{})){ let v=v0; const el=document.getElementById(k); if(!el || !F[k]) continue; if(k==="legal_buffer") v=S.normaliseLegalBuffer(v); if(k==="contingency_buffer") v=S.normaliseContingencyBuffer(v); if(k==="first_charge_lender") v=matchLender(v, lenderGroups(false)); if(k==="second_charge_provider"||k==="second_charge_lender") v=matchLender(v, lenderGroups(true)); if(F[k].t==="bool") el.checked=v===true; else el.value=F[k].t==="money"?fmt(v):v; if(F[k].t==="date") fillDobParts(k, el.value); } restoreFloorArea(a); propertyEditor.fill(a);syncBranches();syncLegalHelp(); if(a?.security_address) epcSeen=(String(a.security_postcode||"")+"|"+String(a.security_address)).replace(/\s/g,"").toUpperCase(); }
 function restoreFloorArea(a){
   const entry=document.getElementById("square_footage_entry"), unitEl=document.getElementById("floor_area_unit_entered");

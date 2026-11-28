@@ -16,7 +16,7 @@ test('every fact-find submit stores the consent version and the four ad UTMs', (
     { attribution: { utm_source: 'facebook', utm_medium: 'cpc', utm_campaign: 'nov-bridge', utm_content: 'video-a', landing_path: '/fact-find', b: 'bh' } },
   );
   assert.equal(meta.consent_version, CONSENT_VERSION);
-  assert.equal(CONSENT_VERSION, 'uk-consent-v2-2026-11-21');
+  assert.equal(CONSENT_VERSION, 'uk-consent-v3-2026-11-28');
   assert.equal(meta.utm_source, 'facebook');
   assert.equal(meta.utm_medium, 'cpc');
   assert.equal(meta.utm_campaign, 'nov-bridge');

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {money,calculate,renderScorecard} from '../lib/ff-finance.js';import {validate,O,normaliseLegalBuffer,normaliseContingencyBuffer} from '../lib/ff-schema.js';
+import {money,calculate,renderScorecard} from '../lib/ff-finance.js';import {validate,O,normaliseLegalBuffer,normaliseContingencyBuffer} from '../lib/ff-schema.js';import {areaToSqft} from '../lib/ff-choices.js';
 const base={loan_amount:200000,property_value:700000,first_charge_balance:100000,arrears:'Yes',first_charge_arrears_amount:5000,arrears_included_in_balance:'Balance includes arrears',second_charges:'Yes',second_charge_balance:40000,charge_position:'Second charge — current mortgage stays in place',redemption_structure:'Add on top of requested amount',legal_buffer:'2000',contingency_buffer:'0'};
 test('declared redemptions remain itemised, never derive available cash/gross/net/LTV',()=>{
  for(const loan_basis of ['Net funds I want to receive','Gross borrowing amount','Not sure — discuss on call',undefined])
@@ -90,6 +90,25 @@ test('contingency is £0, £5,000 or £10,000 and older amounts snap to the near
  assert.equal(validate({contingency_buffer:'Not sure'},false,false).clean.contingency_buffer,undefined);
  const html=renderScorecard({...base,contingency_buffer:'5000',loan_amount:200000});
  assert.match(html,/Your contingency choice<\/span><strong>£5,000<\/strong>/);
+});
+test('enforcement keeps arrears, and a balance that already includes them is not added twice',()=>{
+ const replacing={...base,charge_position:'First charge — replacing/clearing the current lender',redemption_structure:'Add on top of requested amount'};
+ for(const first_charge_status of ['In arrears','Enforcement, receivers or repossession action']){
+  const kept=validate({...replacing,first_charge_status},false,false).clean;
+  assert.equal(kept.arrears,'Yes');
+  assert.equal(kept.first_charge_arrears_amount,5000);
+  assert.equal(kept.arrears_included_in_balance,'Balance includes arrears');
+  assert.equal(calculate(kept).mandatory,140000);
+  const fresh=validate({...replacing,first_charge_status,arrears_included_in_balance:undefined},false,false).clean;
+  assert.equal(fresh.arrears_included_in_balance,'Balance excludes arrears');
+  assert.equal(calculate(fresh).mandatory,145000);
+ }
+});
+test('a decimal floor area is rounded instead of having the point removed',()=>{
+ assert.equal(areaToSqft('110.5','sqm'),1189);
+ assert.equal(areaToSqft('1,200.4','sqft'),1200);
+ assert.ok(Number.isNaN(areaToSqft('110.5.1','sqm')));
+ assert.equal(areaToSqft('','sqft'),null);
 });
 test('explicit no mortgage supersedes stale arrears consistently with persisted normalisation',()=>{
  const a={...base,first_charge_status:'No mortgage',second_charges:'No'};
