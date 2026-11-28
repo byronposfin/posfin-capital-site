@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validate, SECOND_CHARGE_LENDER_OPTIONS } from '../lib/ff-schema.js';
-import { NHF_DEFAULT_TERM_MONTHS, applyStoredQuote, formatQuotePounds, priceNhf, quoteFrontRunner } from '../lib/ff-frontrunner-pricing.js';
+import { BROKER_FEE_FLOOR, NHF_DEFAULT_TERM_MONTHS, applyStoredQuote, brokerFee, formatQuotePounds, priceNhf, quoteFrontRunner } from '../lib/ff-frontrunner-pricing.js';
 import { FRONT_RUNNER_PRODUCT_NAMES, canonicalProduct } from '../lib/ff-frontrunner-staff.js';
 import {
   BUSINESS_USE_CHECKBOX, BUSINESS_USE_INFO, DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE,
@@ -17,7 +17,7 @@ const BANNED = /interest rate|monthly rate|\bapr\b|12\s*%|broker fee|\b90\s+days
 
 test('NHF pricing matches Byron\'s calculator sheet', () => {
   assert.equal(NHF_DEFAULT_TERM_MONTHS, 3);
-  assert.equal(priceNhf(26000, 3).gross, 33622.25);
+  assert.equal(priceNhf(26000, 3).gross, 34059.25);
   assert.equal(priceNhf(95000, 3).gross, 122494.25);
   assert.equal(priceNhf(95000, 6).gross, 138588.5);
   const quoted = quoteFrontRunner({
@@ -34,6 +34,21 @@ test('NHF pricing matches Byron\'s calculator sheet', () => {
   assert.equal(shown.includes('£200,000'), true);
   assert.equal(shown.includes('£234,494.25'), true);
   assert.doesNotMatch(shown, /%|month|interest|fee/i);
+});
+
+test('broker fee is the higher of 12 percent of the net and £3,500', () => {
+  assert.equal(BROKER_FEE_FLOOR, 3500);
+  assert.equal(brokerFee(26000), 3500);
+  assert.equal(priceNhf(26000, 3).brokerFee, 3500);
+  assert.equal(priceNhf(26000, 3).gross, 34059.25);
+  assert.equal(brokerFee(29166.67), 3500);
+  assert.equal(priceNhf(29166.67, 3).brokerFee, 3500);
+  assert.equal(brokerFee(100000), 12000);
+  assert.equal(priceNhf(100000, 3).brokerFee, 12000);
+  assert.equal(priceNhf(100000, 3).gross, 128934.25);
+  const shown = formatQuotePounds(priceNhf(26000, 3).gross);
+  assert.equal(shown, '£34,059.25');
+  assert.doesNotMatch(shown, /%|month|fee|3,500/i);
 });
 
 test('slider max keeps the first charge plus the amount at or under 50% LTV', () => {
