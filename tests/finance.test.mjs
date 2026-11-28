@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {money,calculate,renderScorecard} from '../lib/ff-finance.js';import {validate} from '../lib/ff-schema.js';
+import {money,calculate,renderScorecard} from '../lib/ff-finance.js';import {validate,O,normaliseLegalBuffer,normaliseContingencyBuffer} from '../lib/ff-schema.js';
 const base={loan_amount:200000,property_value:700000,first_charge_balance:100000,arrears:'Yes',first_charge_arrears_amount:5000,arrears_included_in_balance:'Balance includes arrears',second_charges:'Yes',second_charge_balance:40000,charge_position:'Second charge — current mortgage stays in place',redemption_structure:'Add on top of requested amount',legal_buffer:'2000',contingency_buffer:'0'};
 test('declared redemptions remain itemised, never derive available cash/gross/net/LTV',()=>{
  for(const loan_basis of ['Net funds I want to receive','Gross borrowing amount','Not sure — discuss on call',undefined])
@@ -59,6 +59,35 @@ test('no arrears hides treatment, and a first-charge redemption deducted within 
  const kept={...none,redemption_structure:'Add on top of requested amount'};
  assert.equal(calculate(kept).cash,null);
  assert.doesNotMatch(renderScorecard(kept),/Estimated cash available/);
+});
+test('legal allowance is £0, £2,000, £4,000 or Not sure, and a saved £3,000 rounds up',()=>{
+ assert.deepEqual(O.legal_buffer,['0','2000','4000','Not sure']);
+ assert.equal(normaliseLegalBuffer('3000'),'4000');
+ assert.equal(normaliseLegalBuffer('£3,000'),'4000');
+ assert.equal(normaliseLegalBuffer(3000),'4000');
+ assert.equal(validate({legal_buffer:'3000'},false,false).clean.legal_buffer,'4000');
+ assert.equal(validate({legal_buffer:'2000'},false,false).clean.legal_buffer,'2000');
+ assert.equal(validate({legal_buffer:'Not sure'},false,false).clean.legal_buffer,'Not sure');
+ const zero=renderScorecard({...base,legal_buffer:'0'});
+ assert.match(zero,/Your legal allowance choice<\/span><strong>£0<\/strong>/);
+ const unsure=renderScorecard({...base,legal_buffer:'Not sure'});
+ assert.match(unsure,/Your legal allowance choice<\/span><strong>Not sure, to confirm together<\/strong>/);
+ assert.doesNotMatch(unsure,/Your legal allowance choice<\/span><strong>To confirm<\/strong>/);
+});
+test('contingency is £0, £5,000 or £10,000 and older amounts snap to the nearest',()=>{
+ assert.deepEqual(O.contingency_buffer,['0','5000','10000']);
+ assert.equal(normaliseContingencyBuffer('0'),'0');
+ assert.equal(normaliseContingencyBuffer('£5,000'),'5000');
+ assert.equal(normaliseContingencyBuffer(10000),'10000');
+ assert.equal(normaliseContingencyBuffer(2000),'0');
+ assert.equal(normaliseContingencyBuffer(2500),'5000');
+ assert.equal(normaliseContingencyBuffer(7000),'5000');
+ assert.equal(normaliseContingencyBuffer(7500),'10000');
+ assert.equal(normaliseContingencyBuffer('Not sure'),'');
+ assert.equal(validate({contingency_buffer:'7500'},false,false).clean.contingency_buffer,'10000');
+ assert.equal(validate({contingency_buffer:'Not sure'},false,false).clean.contingency_buffer,undefined);
+ const html=renderScorecard({...base,contingency_buffer:'5000',loan_amount:200000});
+ assert.match(html,/Your contingency choice<\/span><strong>£5,000<\/strong>/);
 });
 test('explicit no mortgage supersedes stale arrears consistently with persisted normalisation',()=>{
  const a={...base,first_charge_status:'No mortgage',second_charges:'No'};

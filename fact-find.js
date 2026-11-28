@@ -5,10 +5,10 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261128-property2";
 import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, bindSecurityAddressPicker } from "/lib/ff-address-picker.js?v=20261120-address";
-import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-property2";
+import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-buffers";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
-import * as S from "/lib/ff-schema.js?v=20261128-property2";
+import * as S from "/lib/ff-schema.js?v=20261128-buffers";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -48,9 +48,11 @@ const STEPS = [
   ["legal_buffer","Your legal allowance choice *",{}],
   ["contingency_buffer","Your contingency choice *",{}],
   ["panel_solicitor_opt_in","Solicitor preference *",{full:1}],
-  ["credit_profile","Credit profile *",{}],["credit_events","Any credit or insolvency issues?",{}],["missed_payments","Missed mortgage payments in the last 12 months",{}],
+  ["credit_profile","Credit profile *",{}],["credit_events","Any credit or insolvency issues? *",{}],
+  ["credit_events_details","Please tell us briefly what happened and when *",{full:1}],
+  ["missed_payments","Missed mortgage payments in the last 12 months",{}],
   ["contact_pref","Best time to contact you",{}],["notes","Anything else (optional)",{full:1}],
-  ["ai_call_consent","I am happy for an AI assistant to handle the initial call with me before connecting me to a broker",{full:1}],
+  ["ai_call_consent","I'm happy for Lizzie, Posfin's AI assistant, to handle the initial call with me before arranging my call with Byron or Chris, our senior brokers.",{full:1}],
   ["contact_consent","I agree to be contacted by Posfin Capital about my fact find *",{full:1}]]}
 ];
 STEPS[1].f.push(...BRANCH_FIELDS.map(f=>[f.key,f.label,{full:1}]));
@@ -61,6 +63,15 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let step = 0, code = "", mode = "server", landArchive = null, namedTest = false;
 const fmt = v => { const n=money(v); return n===null ? "Not sure" : Number.isFinite(n) ? "£"+n.toLocaleString("en-GB") : String(v??""); };
+function teamFaces(){
+  const people=[
+    ["/assets/team/lizzie.webp","Lizzie, Posfin's AI assistant","Lizzie, AI assistant"],
+    ["/assets/team/byron.webp","Byron, senior broker at Posfin Capital","Byron, senior broker"],
+    ["/assets/team/chris.webp","Chris, senior broker at Posfin Capital","Chris, senior broker"]
+  ];
+  return `<div class="team-row">${people.map(([src,alt,cap])=>`<figure><img src="${src}" alt="${esc(alt)}" width="64" height="64" loading="lazy" decoding="async"><figcaption>${esc(cap)}</figcaption></figure>`).join("")}</div>`;
+}
+document.querySelector(".intro")?.insertAdjacentHTML("afterend", teamFaces());
 
 // render
 $("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}"><h2>${st.t}</h2><p class="sub">${st.s}</p><div class="grid">`+
@@ -70,9 +81,19 @@ $("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}"><
   if(f.t==="select") inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${OPT[k].map(x=>`<option value="${esc(x)}">${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`;
   else if(f.t==="textarea") inp=`<textarea id="${k}" name="${k}" maxlength="${f.max}" placeholder="${esc(o.ph||"")}"></textarea>`;
   else if(f.t==="date") inp=`<div class="dob" data-dob-group="${k}"><label class="dob-part">Day<input id="${k}_day" data-dob="${k}" inputmode="numeric" maxlength="2" placeholder="DD" autocomplete="bday-day" aria-label="Day"></label><label class="dob-part">Month<input id="${k}_month" data-dob="${k}" inputmode="numeric" maxlength="2" placeholder="MM" autocomplete="bday-month" aria-label="Month"></label><label class="dob-part">Year<input id="${k}_year" data-dob="${k}" inputmode="numeric" maxlength="4" placeholder="YYYY" autocomplete="bday-year" aria-label="Year"></label></div><input type="hidden" id="${k}" name="${k}">`;
-  else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; return `<div class="${cls}"><label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
+  else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; const faces=k==="ai_call_consent"?teamFaces():""; return `<div class="${cls}">${faces}<label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
   else { const ty=f.t==="email"?"email":f.t==="tel"?"tel":"text"; const im=f.t==="money"?' inputmode="numeric"':''; const upper=["first_charge_lender","second_charge_provider"].includes(k); const ac=o.ac?` autocomplete="${esc(o.ac)}"`:' autocomplete="off"'; inp=`<input type="${ty}" id="${k}" name="${k}"${im}${upper?' style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"':''} maxlength="${f.max||14}" placeholder="${esc(o.ph||"")}"${ac}>`; }
-  return `<div class="${cls}"><label class="l" for="${labelFor}">${esc(l)}</label>${inp}${why}<div class="err" id="e_${k}"></div></div>`; }).join("")+`</div></section>`).join("");
+  const legalNote=k==="legal_buffer"?'<p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p>':"";
+  return `<div class="${cls}"><label class="l" for="${labelFor}">${esc(l)}</label>${inp}${why}${legalNote}<div class="err" id="e_${k}"></div></div>`; }).join("")+`</div></section>`).join("");
+function syncLegalHelp(){
+  const el=document.getElementById("legal_buffer");
+  const zero=document.getElementById("legal_buffer_zero");
+  const unsure=document.getElementById("legal_buffer_unsure");
+  if(zero) zero.classList.toggle("hide", !el || el.value!=="0");
+  if(unsure) unsure.classList.toggle("hide", !el || el.value!=="Not sure");
+}
+syncLegalHelp();
+document.getElementById("legal_buffer").addEventListener("change", syncLegalHelp);
 for (const key of ["epc_rating","epc_certificate_number","epc_registration_date","epc_floor_area_m2","epc_habitable_rooms","epc_lookup_status"]) {
   const hidden=document.createElement("input"); hidden.type="hidden"; hidden.id=key; hidden.name=key; $("#ff").append(hidden);
 }
@@ -107,9 +128,11 @@ function syncBranches(){
   setDateEnabled("applicant_2_dob", joint); second.parentElement.classList.toggle("hide",!joint); if(!joint){ second.value=""; fillDobParts("applicant_2_dob",""); }
   const rent=$("#rental_income_monthly"), letOut=a.rental_status==="Let";
   if(rent){ rent.disabled=!letOut; rent.parentElement.classList.toggle("hide",!letOut); if(!letOut) rent.value=""; }
+  const creditDetails=$("#credit_events_details"), creditYes=a.credit_events==="Yes — I can give some details";
+  if(creditDetails){ creditDetails.disabled=!creditYes; creditDetails.parentElement.classList.toggle("hide",!creditYes); if(!creditYes) creditDetails.value=""; }
   for(const f of BRANCH_FIELDS){const el=document.getElementById(f.key),visible=branchVisible(f,a);el.disabled=!visible;el.parentElement.classList.toggle('hide',!visible);}
 }
-$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','rental_status','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106'].includes(e.target.id)){syncBranches();updateFinancialReview();}});
+$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','rental_status','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106','credit_events'].includes(e.target.id)){syncBranches();updateFinancialReview();}});
 syncBranches();
 let epcSeen="";
 function setHidden(id, value){ const el=document.getElementById(id); if(el) el.value=value==null?"":String(value); }
@@ -183,7 +206,7 @@ function setDateEnabled(k, on){
   for(const part of ["day","month","year"]){ const el=dobPart(k,part); if(el) el.disabled=!on; }
 }
 function collect(){ const a={}; for(const k of Object.keys(F)){ const el=document.getElementById(k); if(!el || el.disabled) continue; if(k==="test_mode_ack"&&!testMode) continue; if(F[k].t==="date") syncDob(k); if(F[k].t==="bool") a[k]=el.checked; else if(el.value) a[k]=["first_charge_lender","second_charge_provider"].includes(k)?el.value.toUpperCase():el.value; } return cleanBranches({...a,...propertyEditor.collect(),...(landArchive?{inactive_land_answers:landArchive}:{})}); }
-function fill(a){ a={...a,purpose:S.normalisePurpose(a?.purpose ?? a?.loanPurpose ?? a?.loan_purpose)}; landArchive=a?.inactive_land_answers||landArchive; for(const [k,v] of Object.entries(a||{})){ const el=document.getElementById(k); if(!el || !F[k]) continue; if(F[k].t==="bool") el.checked=v===true; else el.value=F[k].t==="money"?fmt(v):(["first_charge_lender","second_charge_provider"].includes(k)?String(v).toUpperCase():v); if(F[k].t==="date") fillDobParts(k, el.value); } propertyEditor.fill(a);syncBranches(); if(a?.security_address) epcSeen=(String(a.security_postcode||"")+"|"+String(a.security_address)).replace(/\s/g,"").toUpperCase(); }
+function fill(a){ a={...a,purpose:S.normalisePurpose(a?.purpose ?? a?.loanPurpose ?? a?.loan_purpose)}; landArchive=a?.inactive_land_answers||landArchive; for(const [k,v0] of Object.entries(a||{})){ let v=v0; const el=document.getElementById(k); if(!el || !F[k]) continue; if(k==="legal_buffer") v=S.normaliseLegalBuffer(v); if(k==="contingency_buffer") v=S.normaliseContingencyBuffer(v); if(F[k].t==="bool") el.checked=v===true; else el.value=F[k].t==="money"?fmt(v):(["first_charge_lender","second_charge_provider"].includes(k)?String(v).toUpperCase():v); if(F[k].t==="date") fillDobParts(k, el.value); } propertyEditor.fill(a);syncBranches();syncLegalHelp(); if(a?.security_address) epcSeen=(String(a.security_postcode||"")+"|"+String(a.security_address)).replace(/\s/g,"").toUpperCase(); }
 function show(i){ step=Math.max(0,Math.min(4,i)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
   $("#back").style.visibility=step?"visible":"hidden"; $("#next").textContent=step===4?"Submit fact find":"Continue"; updateFinancialReview(); }
