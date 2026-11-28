@@ -6,8 +6,10 @@ test('declared redemptions remain itemised, never derive available cash/gross/ne
  for(const redemption_structure of ['Add on top of requested amount','Deduct within requested amount']){
   const a={...base,loan_basis,redemption_structure,contingency_buffer:'5000'};const c=calculate(a);
   assert.equal(c.mandatory,45000);assert.equal(c.cash,null);assert.equal(c.facility,null);assert.equal(c.ltv,null);
-  const html=renderScorecard(a);assert.match(html,/£200,000/);assert.match(html,/£45,000/);assert.match(html,/Lender terms still required/);
-  assert.doesNotMatch(html,/£207,000|£155,000|£252,000|Estimated cash|Estimated funding requirement|Indicative net LTV/);
+  const html=renderScorecard(a);assert.match(html,/£200,000/);assert.match(html,/£45,000/);assert.match(html,/These must be cleared at completion/);assert.match(html,/first-charge balance is not in this subtotal/);assert.match(html,/Lender terms still required/);
+  assert.doesNotMatch(html,/£207,000|£252,000|Estimated cash|Estimated funding requirement|Indicative net LTV|%/);
+  if(redemption_structure.startsWith('Add')) assert.match(html,/£200,000 \+ mandatory redemptions £45,000 = total facility requested £245,000/);
+  else assert.match(html,/Net funds after redemptions £155,000/);
   if(loan_basis)assert.ok(html.includes(loan_basis));else assert.match(html,/Not yet specified/);
  }
 });

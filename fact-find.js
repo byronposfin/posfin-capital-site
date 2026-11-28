@@ -1,14 +1,15 @@
 import {createLandJourney} from '/lib/ff-land-ui.js';
 import {isLand} from '/lib/ff-land.js';
-import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261128-property2";
-import { renderProperties } from "/lib/ff-properties.js?v=20261128-property2";
+import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261128-checklist";
+import { renderProperties } from "/lib/ff-properties.js?v=20261128-checklist";
 import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, bindSecurityAddressPicker } from "/lib/ff-address-picker.js?v=20261120-address";
-import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-buffers";
+import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-checklist";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
-import * as S from "/lib/ff-schema.js?v=20261128-buffers";
+import * as S from "/lib/ff-schema.js?v=20261128-checklist";
+import { loanAmountSteps, nearestLoanStep, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM } from "/lib/ff-choices.js?v=20261128-checklist";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -20,30 +21,38 @@ const CAL = "https://calendly.com/byron-hill/posfin-bridging-finance-consultatio
 let testMode = true; // until /api/factfind health says otherwise
 const STEPS = [
  {t:"About you", s:"Your contact details and who owns the property.", f:[
-  ["full_name","Full name *",{ac:"off",ph:""}],["applicant_dob","Date of birth *",{why:"Day, month and year. Applicants need to be 18 or over."}],
-  ["phone","Phone *",{ph:"07700 900000",ac:"tel"}],["email","Email *",{ph:"name@example.com",full:1}],
+  ["full_name","Full name *",{ac:"off",ph:""}],["phone","Phone *",{ph:"07700 900000",ac:"tel"}],
+  ["email","Email *",{ph:"name@example.com",full:1}],
+  ["applicant_dob","Date of birth *",{full:1,why:"Day, month and year. Applicants need to be 18 or over."}],
   ["asset_type","Security type *",{}],["ownership","Who owns the property? *",{}],
-  ["applicant_2_dob","Date of birth *",{why:"Second applicant. Day, month and year. Each applicant needs to be 18 or over."}],
-  ["company_name","Company name (if a company owns it)",{}],
+  ["applicant_2_dob","Date of birth *",{full:1,why:"Second applicant. Day, month and year. Each applicant needs to be 18 or over."}],
+  ["company_name","Company name (if a company owns it)",{full:1}],
   ["property_experience","Property experience *",{full:1,why:"Lenders use how many properties you have owned or developed."}],
   ["test_mode_ack","I understand this is a PREVIEW form and I am using made-up details only *",{full:1,test:1}]]},
  {t:"The property", s:"The security, its value and how it is used.", f:[
   ["residential_type","Residential type",{}],
   ["security_postcode","Security postcode *",{full:1,ph:"SW1A 1AA"}],["security_address","Security address",{full:1,ph:"Select an address above or enter it manually"}],["property_value","Estimated property value *",{ph:"£500,000"}],
   ["bedrooms","Number of bedrooms *",{why:"Lenders need this to price your loan quickly."}],
+  ["bathrooms","Number of bathrooms",{}],["reception_rooms","Number of reception rooms",{}],
+  ["garden","Garden",{}],["parking","Parking",{}],["parking_spaces","How many cars?",{}],
+  ["square_footage","Floor area (optional)",{full:1}],
   ["rental_status","Is the property let? *",{why:"Lenders need the monthly rent when the property is let. Choose Not let if nobody pays rent."}],
   ["rental_income_monthly","Monthly rental income *",{ph:"£1,200",why:"The rent received each month, in whole pounds."}]]},
  {t:"The loan", s:"Amount, purpose and how soon you need the funds.", f:[
-  ["loan_amount","Amount requested *",{ph:"£250,000"}],["loan_basis","What does this amount mean?",{full:1}],["purpose","Purpose *",{}],["timescale","When do you need the funds? *",{}],["charge_position","Charge position *",{}],
-  ["exit_plan","How will the loan be repaid? (your exit)",{full:1,ph:"e.g. sale of the property, or refinance"}]]},
+  ["loan_amount","Amount requested *",{ph:"£250,000",full:1}],["loan_basis","What does this amount mean?",{full:1}],["purpose","Purpose *",{}],["timescale","When do you need the funds? *",{}],["charge_position","Charge position *",{}],
+  ["exit_plan","How will the loan be repaid? (your exit) *",{full:1}],
+  ["exit_plan_other","Please describe how the loan will be repaid *",{full:1}]]},
  {t:"Existing borrowing", s:"Any mortgages or charges already in place.", f:[
-  ["first_charge_lender","First-charge lender *",{ph:"Lender name, or \u201cNo mortgage\u201d"}],["first_charge_balance","First-charge balance",{ph:"£150,000"}],
-  ["first_charge_arrears_amount","Mortgage arrears amount (or Not sure)",{}],
-  ["arrears_included_in_balance","Does the mortgage balance include those arrears?",{}],
-  ["second_charge_balance","Second charge / restriction balance (or Not sure)",{}],
-  ["second_charge_provider","Second-charge lender (if known)",{}],
-  ["redemption_structure","Mandatory redemptions: within or on top of your request? *",{full:1}],
-  ["first_charge_status","First-charge status",{}],["arrears","Any arrears?",{}],["second_charges","Any second charges?",{}],["restrictions","Any title restrictions?",{}]]},
+  ["first_charge_lender","First-charge lender *",{full:1}],
+  ["first_charge_balance","First-charge balance (excluding any arrears)",{ph:"£150,000",why:"Enter arrears separately below."}],
+  ["first_charge_status","First-charge status *",{}],
+  ["first_charge_arrears_amount","Mortgage arrears amount *",{why:"Total arrears owed, not included in the balance above."}],
+  ["second_charges","Any second charges? *",{}],
+  ["second_charge_provider","Second-charge lender *",{full:1}],
+  ["second_charge_balance","Second-charge balance *",{ph:"£40,000"}],
+  ["restrictions","Any title restrictions? *",{}],
+  ["restriction_details","Describe the restriction *",{full:1}],
+  ["redemption_structure","Mandatory redemptions: on top of or within your request? *",{full:1}]]},
  {t:"Credit & consent", s:"Your credit profile and the best time to contact you.", f:[
   ["legal_buffer","Your legal allowance choice *",{}],
   ["contingency_buffer","Your contingency choice *",{}],
@@ -52,7 +61,7 @@ const STEPS = [
   ["credit_events_details","Please tell us briefly what happened and when *",{full:1}],
   ["missed_payments","Missed mortgage payments in the last 12 months",{}],
   ["contact_pref","Best time to contact you",{}],["notes","Anything else (optional)",{full:1}],
-  ["ai_call_consent","I'm happy for Lizzie, Posfin's AI assistant, to handle the initial call with me before arranging my call with Byron or Chris, our senior brokers.",{full:1}],
+  ["ai_call_consent","I'm happy for Lizzie, Posfin's AI assistant, to handle the initial call with me before arranging the call with Byron or Chris, our senior brokers.",{full:1}],
   ["contact_consent","I agree to be contacted by Posfin Capital about my fact find *",{full:1}]]}
 ];
 STEPS[1].f.push(...BRANCH_FIELDS.map(f=>[f.key,f.label,{full:1}]));
@@ -72,18 +81,40 @@ function teamFaces(){
   return `<div class="team-row">${people.map(([src,alt,cap])=>`<figure><img src="${src}" alt="${esc(alt)}" width="64" height="64" loading="lazy" decoding="async"><figcaption>${esc(cap)}</figcaption></figure>`).join("")}</div>`;
 }
 document.querySelector(".intro")?.insertAdjacentHTML("afterend", teamFaces());
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function dobControl(k){
+  const days=Array.from({length:31},(_,i)=>{const v=String(i+1).padStart(2,"0");return `<option value="${v}">${i+1}</option>`;}).join("");
+  const months=MONTHS.map((name,i)=>{const v=String(i+1).padStart(2,"0");return `<option value="${v}">${name}</option>`;}).join("");
+  const now=new Date().getFullYear(); let years="";
+  for(let y=now;y>=1920;y--) years+=`<option value="${y}">${y}</option>`;
+  const part=(name,label,opts)=>`<label class="dob-part">${label}<select id="${k}_${name}" data-dob="${k}" autocomplete="bday-${name==="day"?"day":name==="month"?"month":"year"}" aria-label="${label}"><option value="">${label}</option>${opts}</select></label>`;
+  return `<div class="dob" data-dob-group="${k}">${part("day","Day",days)}${part("month","Month",months)}${part("year","Year",years)}</div><input type="hidden" id="${k}" name="${k}">`;
+}
+function loanControl(){
+  return `<div class="amount-combo"><input type="text" id="loan_amount" name="loan_amount" inputmode="numeric" autocomplete="off" placeholder="£250,000" aria-autocomplete="list" aria-controls="loan_amount_list" aria-expanded="false"><div class="amount-list" id="loan_amount_list" hidden></div></div>`;
+}
+function areaControl(){
+  return `<div class="area-row"><input type="text" id="square_footage_entry" inputmode="numeric" autocomplete="off" placeholder="e.g. 1,200 sq ft" aria-describedby="floor_area_unit_entered"><div class="unit-toggle" role="group" aria-label="Floor area unit"><button type="button" data-unit="sqft" aria-pressed="true">sq ft</button><button type="button" data-unit="sqm" aria-pressed="false">m²</button></div></div><input type="hidden" id="square_footage" name="square_footage"><input type="hidden" id="floor_area_unit_entered" name="floor_area_unit_entered" value="sqft">`;
+}
+function lenderControl(inputId, otherId){
+  return `<div class="lender-combo"><input type="text" id="${inputId}" name="${inputId}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="${inputId}_list" placeholder="Type or choose a lender"><div class="lender-list" id="${inputId}_list" hidden></div></div><div class="lender-other hide" id="${otherId}_wrap"><label class="l" for="${otherId}">Other lender</label><input type="text" id="${otherId}" name="${otherId}" maxlength="100" autocomplete="off"></div>`;
+}
 
 // render
 $("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}"><h2>${st.t}</h2><p class="sub">${st.s}</p><div class="grid">`+
  st.f.map(([k,l,o])=>{ const f=F[k]; const cls=((o.full||f.t==="textarea"||f.t==="bool")?"full":"")+(o.test?" test-only hide":""); let inp;
   const why=o.why?`<p class="why">${esc(o.why)}</p>`:"";
   const labelFor=f.t==="date"?`${k}_day`:k;
-  if(f.t==="select") inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${OPT[k].map(x=>`<option value="${esc(x)}">${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`;
+  if(k==="loan_amount") inp=loanControl();
+  else if(k==="square_footage") inp=areaControl();
+  else if(k==="first_charge_lender") inp=lenderControl("first_charge_lender","first_charge_lender_other");
+  else if(k==="second_charge_provider") inp=lenderControl("second_charge_provider","second_charge_lender_other");
+  else if(f.t==="select"){ const opts=(k==="second_charges"||k==="restrictions")?["Yes","No"]:(OPT[k]||[]); inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}">${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
   else if(f.t==="textarea") inp=`<textarea id="${k}" name="${k}" maxlength="${f.max}" placeholder="${esc(o.ph||"")}"></textarea>`;
-  else if(f.t==="date") inp=`<div class="dob" data-dob-group="${k}"><label class="dob-part">Day<input id="${k}_day" data-dob="${k}" inputmode="numeric" maxlength="2" placeholder="DD" autocomplete="bday-day" aria-label="Day"></label><label class="dob-part">Month<input id="${k}_month" data-dob="${k}" inputmode="numeric" maxlength="2" placeholder="MM" autocomplete="bday-month" aria-label="Month"></label><label class="dob-part">Year<input id="${k}_year" data-dob="${k}" inputmode="numeric" maxlength="4" placeholder="YYYY" autocomplete="bday-year" aria-label="Year"></label></div><input type="hidden" id="${k}" name="${k}">`;
+  else if(f.t==="date") inp=dobControl(k);
   else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; const faces=k==="ai_call_consent"?teamFaces():""; return `<div class="${cls}">${faces}<label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
   else { const ty=f.t==="email"?"email":f.t==="tel"?"tel":"text"; const im=f.t==="money"?' inputmode="numeric"':''; const upper=["first_charge_lender","second_charge_provider"].includes(k); const ac=o.ac?` autocomplete="${esc(o.ac)}"`:' autocomplete="off"'; inp=`<input type="${ty}" id="${k}" name="${k}"${im}${upper?' style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"':''} maxlength="${f.max||14}" placeholder="${esc(o.ph||"")}"${ac}>`; }
-  const legalNote=k==="legal_buffer"?'<p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p>':"";
+  const legalNote=k==="legal_buffer"?'<p class="why">Solicitor fees typically start from around £1,500.</p><p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p>':(k==="exit_plan"?'<p class="why hide" id="exit_helper"></p>':"");
   return `<div class="${cls}"><label class="l" for="${labelFor}">${esc(l)}</label>${inp}${why}${legalNote}<div class="err" id="e_${k}"></div></div>`; }).join("")+`</div></section>`).join("");
 function syncLegalHelp(){
   const el=document.getElementById("legal_buffer");
@@ -99,9 +130,6 @@ for (const key of ["epc_rating","epc_certificate_number","epc_registration_date"
 }
 const epcNote=document.createElement("p"); epcNote.id="epcNote"; epcNote.className="why full hide";
 $("#security_address").parentElement.after(epcNote);
-const epcFallback=document.createElement("div"); epcFallback.id="epcFallback"; epcFallback.className="full hide";
-epcFallback.innerHTML='<label class="l" for="epc_fallback">EPC rating</label><select id="epc_fallback"><option value="Don\'t know">Don\'t know</option></select><p class="why">We could not match an EPC for this address. You can leave this as Don\'t know.</p>';
-epcNote.after(epcFallback);
 const propertiesHost=document.createElement('div');propertiesHost.id='propertiesEditor';document.querySelector('.step[data-i="1"]').append(propertiesHost);
 const propertyEditor=createPropertyEditor(propertiesHost);
 // Live formatting retains caret position, numeric keyboard and unresolved answers.
@@ -130,14 +158,36 @@ function syncBranches(){
   if(rent){ rent.disabled=!letOut; rent.parentElement.classList.toggle("hide",!letOut); if(!letOut) rent.value=""; }
   const creditDetails=$("#credit_events_details"), creditYes=a.credit_events==="Yes — I can give some details";
   if(creditDetails){ creditDetails.disabled=!creditYes; creditDetails.parentElement.classList.toggle("hide",!creditYes); if(!creditYes) creditDetails.value=""; }
-  for(const f of BRANCH_FIELDS){const el=document.getElementById(f.key),visible=branchVisible(f,a);el.disabled=!visible;el.parentElement.classList.toggle('hide',!visible);}
+  const cars=$("#parking_spaces"), carsOn=a.parking==="Driveway";
+  if(cars){ cars.disabled=!carsOn; cars.parentElement.classList.toggle("hide",!carsOn); if(!carsOn) cars.value=""; }
+  const exitOther=$("#exit_plan_other"), exitOn=a.exit_plan===EXIT_OTHER;
+  if(exitOther){ exitOther.disabled=!exitOn; exitOther.parentElement.classList.toggle("hide",!exitOn); if(!exitOn) exitOther.value=""; }
+  const exitHelp=$("#exit_helper");
+  if(exitHelp){ const text=exitHelper(a.exit_plan, isRegulatedEnquiry(a)); exitHelp.textContent=text; exitHelp.classList.toggle("hide", !text); }
+  const noMortgage=a.first_charge_status==="No mortgage";
+  for(const id of ["first_charge_lender","first_charge_balance"]){ const el=document.getElementById(id); if(!el) continue; el.disabled=noMortgage; el.parentElement.classList.toggle("hide", noMortgage); if(noMortgage) el.value=""; }
+  const otherLender=$("#first_charge_lender_other");
+  if(otherLender){ const show=!noMortgage && $("#first_charge_lender")?.value==="Other"; otherLender.disabled=!show; document.getElementById("first_charge_lender_other_wrap")?.classList.toggle("hide", !show); if(!show) otherLender.value=""; }
+  const inArrears=a.first_charge_status==="In arrears";
+  const arrearsEl=$("#first_charge_arrears_amount");
+  if(arrearsEl){ arrearsEl.disabled=!inArrears; arrearsEl.parentElement.classList.toggle("hide", !inArrears); if(!inArrears) arrearsEl.value=""; }
+  const secondYes=a.second_charges==="Yes";
+  for(const id of ["second_charge_provider","second_charge_balance"]){ const el=document.getElementById(id); if(!el) continue; el.disabled=!secondYes; el.parentElement.classList.toggle("hide", !secondYes); if(!secondYes) el.value=""; }
+  const otherSecond=$("#second_charge_lender_other");
+  if(otherSecond){ const show=secondYes && $("#second_charge_provider")?.value==="Other"; otherSecond.disabled=!show; document.getElementById("second_charge_lender_other_wrap")?.classList.toggle("hide", !show); if(!show) otherSecond.value=""; }
+  const restrictYes=a.restrictions==="Yes";
+  const restrict=$("#restriction_details");
+  if(restrict){ restrict.disabled=!restrictYes; restrict.parentElement.classList.toggle("hide", !restrictYes); if(!restrictYes) restrict.value=""; }
+  for(const f of BRANCH_FIELDS){const el=document.getElementById(f.key),visible=branchVisible(f,a); if(!el) continue; el.disabled=!visible; el.parentElement.classList.toggle('hide',!visible);}
 }
-$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','rental_status','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106','credit_events'].includes(e.target.id)){syncBranches();updateFinancialReview();}});
+$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','rental_status','parking','exit_plan','first_charge_status','second_charges','restrictions','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106','credit_events'].includes(e.target.id)){syncBranches();updateFinancialReview();}});
+const rentalDefault=$("#rental_status"); if(rentalDefault && !rentalDefault.value) rentalDefault.value="Not let";
+setupWidgets();
 syncBranches();
 let epcSeen="";
 function setHidden(id, value){ const el=document.getElementById(id); if(el) el.value=value==null?"":String(value); }
 function showEpc(result){
-  const note=$("#epcNote"), fallback=$("#epcFallback");
+  const note=$("#epcNote");
   setHidden("epc_lookup_status", result.status||"");
   if(result.status==="matched" && result.epc){
     const epc=result.epc;
@@ -150,8 +200,8 @@ function showEpc(result){
     if(epc.registrationDate) bits.push("lodged "+epc.registrationDate);
     if(epc.floorAreaM2) bits.push(epc.floorAreaM2+" m²");
     if(epc.habitableRooms) bits.push(epc.habitableRooms+" habitable rooms");
-    note.textContent=bits.join(" · ")+". Please confirm the number of bedrooms.";
-    note.classList.remove("hide"); fallback.classList.add("hide");
+    note.textContent=bits.join(" · ")+".";
+    note.classList.remove("hide");
     const bedrooms=$("#bedrooms");
     if(bedrooms && !bedrooms.value && Number.isInteger(epc.bedrooms) && epc.bedrooms>=0 && epc.bedrooms<=20){
       const value=epc.bedrooms===0?"Studio":epc.bedrooms>=6?"6+":String(epc.bedrooms);
@@ -159,11 +209,10 @@ function showEpc(result){
     }
     return;
   }
-  setHidden("epc_rating","Don't know");
+  setHidden("epc_rating","");
   setHidden("epc_certificate_number",""); setHidden("epc_registration_date",""); setHidden("epc_floor_area_m2",""); setHidden("epc_habitable_rooms","");
-  note.textContent=result.status==="no_match"?"We could not match an EPC for this address.":"EPC lookup is not available just now. You can leave this as Don't know.";
-  note.classList.remove("hide"); fallback.classList.remove("hide");
-  const pick=$("#epc_fallback"); if(pick) pick.value="Don't know";
+  note.textContent=result.status==="no_match"?"We could not match an EPC for this address.":"EPC lookup is not available just now.";
+  note.classList.remove("hide");
 }
 async function lookupEpc(){
   const postcode=$("#security_postcode")?.value||"", address=$("#security_address")?.value||"";
@@ -178,13 +227,83 @@ async function lookupEpc(){
   }catch{ showEpc({status:"unavailable"}); }
 }
 $("#security_address").addEventListener("change", lookupEpc);
-$("#epc_fallback").addEventListener("change", ()=>setHidden("epc_rating", $("#epc_fallback").value));
 const productReview=document.createElement('div');productReview.id='productReview';$("#steps").after(productReview);
 // Never strip signs/ranges/TBC while typing: shared validation preserves meaning.
 const financialReview=document.createElement("div");financialReview.id="financialReview";$("#steps").after(financialReview);
 function updateFinancialReview(){productReview.innerHTML=routeCard(collect());productReview.classList.toggle("hide",step<2);financialReview.innerHTML=renderScorecard(collect());financialReview.classList.toggle("hide",step<3);}
 $("#ff").addEventListener("input",updateFinancialReview);$("#ff").addEventListener("change",updateFinancialReview);
 
+function setupWidgets(){
+  const steps=loanAmountSteps();
+  const loan=document.getElementById("loan_amount");
+  const list=document.getElementById("loan_amount_list");
+  if(loan && list){
+    const ROW=44;
+    const paint=()=>{
+      const digits=loan.value.replace(/\D/g,"");
+      const n=digits?Number(digits):NaN;
+      const target=Number.isFinite(n)?nearestLoanStep(n, steps):steps[0];
+      const index=Math.max(0, steps.indexOf(target));
+      const start=Math.max(0, index-8);
+      const end=Math.min(steps.length, start+24);
+      list.innerHTML=`<div style="height:${start*ROW}px"></div>`+steps.slice(start,end).map(v=>`<button type="button" role="option" data-n="${v}" ${v===target?'aria-selected="true"':""}>£${v.toLocaleString("en-GB")}</button>`).join("")+`<div style="height:${(steps.length-end)*ROW}px"></div>`;
+      list.querySelector("[aria-selected]")?.scrollIntoView({block:"nearest"});
+    };
+    loan.addEventListener("focus", ()=>{ list.hidden=false; loan.setAttribute("aria-expanded","true"); paint(); });
+    loan.addEventListener("input", paint);
+    loan.addEventListener("blur", ()=>{ setTimeout(()=>{ list.hidden=true; loan.setAttribute("aria-expanded","false"); }, 180); });
+    list.addEventListener("mousedown", ev=>{
+      const btn=ev.target.closest("button"); if(!btn) return;
+      ev.preventDefault();
+      loan.value="£"+Number(btn.dataset.n).toLocaleString("en-GB");
+      loan.dispatchEvent(new Event("input",{bubbles:true}));
+      list.hidden=true;
+    });
+  }
+  bindLender(document.getElementById("first_charge_lender"), lenderGroups(false), "first_charge_lender_other");
+  bindLender(document.getElementById("second_charge_provider"), lenderGroups(true), "second_charge_lender_other");
+  document.querySelectorAll(".unit-toggle button").forEach(btn=>btn.addEventListener("click", ()=>setAreaUnit(btn.dataset.unit)));
+}
+function bindLender(input, groups, otherId){
+  if(!input) return;
+  const list=document.getElementById(input.id+"_list");
+  const other=document.getElementById(otherId);
+  const show=()=>{
+    const q=input.value.trim().toLowerCase();
+    const html=groups.map(([title, items])=>{
+      const rows=items.filter(name=>!q || name.toLowerCase().includes(q)).map(name=>`<button type="button" data-name="${esc(name)}">${esc(name)}</button>`).join("");
+      return rows?`<p>${esc(title)}</p>${rows}`:"";
+    }).join("")+`<button type="button" data-name="Other">Other</button>`;
+    list.innerHTML=html; list.hidden=false; input.setAttribute("aria-expanded","true");
+  };
+  input.addEventListener("focus", show);
+  input.addEventListener("input", ()=>{ if(other && input.value!=="Other") other.value=""; show(); syncBranches(); });
+  input.addEventListener("blur", ()=>{ setTimeout(()=>{ list.hidden=true; input.setAttribute("aria-expanded","false"); }, 180); });
+  list.addEventListener("mousedown", ev=>{
+    const btn=ev.target.closest("button"); if(!btn) return;
+    ev.preventDefault();
+    input.value=btn.dataset.name;
+    if(btn.dataset.name!=="Other" && other) other.value="";
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    syncBranches();
+    list.hidden=true;
+  });
+}
+function setAreaUnit(next){
+  const entry=document.getElementById("square_footage_entry"), unitEl=document.getElementById("floor_area_unit_entered");
+  if(!entry||!unitEl) return;
+  const prev=unitEl.value==="sqm"?"sqm":"sqft";
+  if(prev===next) return;
+  const n=Number(entry.value.replace(/\D/g,""));
+  unitEl.value=next;
+  if(Number.isFinite(n) && n>0){
+    const sqft=prev==="sqm"?Math.round(n*SQFT_PER_SQM):n;
+    const shown=next==="sqm"?Math.round(sqft/SQFT_PER_SQM):sqft;
+    entry.value=shown.toLocaleString("en-GB");
+  }
+  entry.placeholder=next==="sqm"?"e.g. 110 m²":"e.g. 1,200 sq ft";
+  document.querySelectorAll(".unit-toggle button").forEach(btn=>btn.setAttribute("aria-pressed", btn.dataset.unit===next?"true":"false"));
+}
 function dobPart(k, part){ return document.getElementById(`${k}_${part}`); }
 function syncDob(k){
   const hidden=document.getElementById(k); if(!hidden) return;
@@ -197,19 +316,37 @@ function fillDobParts(k, iso){
   const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||""));
   const day=dobPart(k,"day"), month=dobPart(k,"month"), year=dobPart(k,"year");
   if(!day||!month||!year) return;
-  day.value=match?String(Number(match[3])):"";
-  month.value=match?String(Number(match[2])):"";
+  day.value=match?match[3]:"";
+  month.value=match?match[2]:"";
   year.value=match?match[1]:"";
 }
 function setDateEnabled(k, on){
   const hidden=document.getElementById(k); if(hidden) hidden.disabled=!on;
   for(const part of ["day","month","year"]){ const el=dobPart(k,part); if(el) el.disabled=!on; }
 }
-function collect(){ const a={}; for(const k of Object.keys(F)){ const el=document.getElementById(k); if(!el || el.disabled) continue; if(k==="test_mode_ack"&&!testMode) continue; if(F[k].t==="date") syncDob(k); if(F[k].t==="bool") a[k]=el.checked; else if(el.value) a[k]=["first_charge_lender","second_charge_provider"].includes(k)?el.value.toUpperCase():el.value; } return cleanBranches({...a,...propertyEditor.collect(),...(landArchive?{inactive_land_answers:landArchive}:{})}); }
-function fill(a){ a={...a,purpose:S.normalisePurpose(a?.purpose ?? a?.loanPurpose ?? a?.loan_purpose)}; landArchive=a?.inactive_land_answers||landArchive; for(const [k,v0] of Object.entries(a||{})){ let v=v0; const el=document.getElementById(k); if(!el || !F[k]) continue; if(k==="legal_buffer") v=S.normaliseLegalBuffer(v); if(k==="contingency_buffer") v=S.normaliseContingencyBuffer(v); if(F[k].t==="bool") el.checked=v===true; else el.value=F[k].t==="money"?fmt(v):(["first_charge_lender","second_charge_provider"].includes(k)?String(v).toUpperCase():v); if(F[k].t==="date") fillDobParts(k, el.value); } propertyEditor.fill(a);syncBranches();syncLegalHelp(); if(a?.security_address) epcSeen=(String(a.security_postcode||"")+"|"+String(a.security_address)).replace(/\s/g,"").toUpperCase(); }
+function syncFloorArea(){
+  const entry=document.getElementById("square_footage_entry"), hidden=document.getElementById("square_footage"), unitEl=document.getElementById("floor_area_unit_entered");
+  if(!entry||!hidden||!unitEl) return;
+  const unit=unitEl.value==="sqm"?"sqm":"sqft";
+  const digits=entry.value.replace(/\D/g,"");
+  hidden.value=digits?(unit==="sqm"?String(Math.round(Number(digits)*SQFT_PER_SQM)):String(Number(digits))):"";
+}
+function collect(){ syncFloorArea(); const a={}; for(const k of Object.keys(F)){ const el=document.getElementById(k); if(!el || el.disabled) continue; if(k==="test_mode_ack"&&!testMode) continue; if(F[k].t==="date") syncDob(k); if(F[k].t==="bool") a[k]=el.checked; else if(el.value) a[k]=el.value; } if(a.first_charge_status==="In arrears"){ a.arrears="Yes"; a.arrears_included_in_balance="Balance excludes arrears"; } else if(a.first_charge_status==="No mortgage"){ a.arrears="No"; a.first_charge_balance="0"; delete a.first_charge_lender; } else if(a.first_charge_status){ a.arrears="No"; delete a.first_charge_arrears_amount; a.arrears_included_in_balance="Balance excludes arrears"; } if(a.second_charge_provider) a.second_charge_lender=a.second_charge_provider; return cleanBranches({...a,...propertyEditor.collect(),...(landArchive?{inactive_land_answers:landArchive}:{})}); }
+function fill(a){ a={...a,purpose:S.normalisePurpose(a?.purpose ?? a?.loanPurpose ?? a?.loan_purpose)}; if(a.exit_plan && !(S.O.exit_plan||[]).includes(a.exit_plan)){ a.exit_plan_other=a.exit_plan_other||a.exit_plan; a.exit_plan=EXIT_OTHER; } if(a.first_charge_status){ const mapped=mapChargeStatus(a.first_charge_status); a.first_charge_status=mapped; } landArchive=a?.inactive_land_answers||landArchive; for(const [k,v0] of Object.entries(a||{})){ let v=v0; const el=document.getElementById(k); if(!el || !F[k]) continue; if(k==="legal_buffer") v=S.normaliseLegalBuffer(v); if(k==="contingency_buffer") v=S.normaliseContingencyBuffer(v); if(k==="first_charge_lender") v=matchLender(v, lenderGroups(false)); if(k==="second_charge_provider"||k==="second_charge_lender") v=matchLender(v, lenderGroups(true)); if(F[k].t==="bool") el.checked=v===true; else el.value=F[k].t==="money"?fmt(v):v; if(F[k].t==="date") fillDobParts(k, el.value); } restoreFloorArea(a); propertyEditor.fill(a);syncBranches();syncLegalHelp(); if(a?.security_address) epcSeen=(String(a.security_postcode||"")+"|"+String(a.security_address)).replace(/\s/g,"").toUpperCase(); }
+function restoreFloorArea(a){
+  const entry=document.getElementById("square_footage_entry"), unitEl=document.getElementById("floor_area_unit_entered");
+  if(!entry||!unitEl) return;
+  const unit=a.floor_area_unit_entered==="sqm"?"sqm":"sqft";
+  unitEl.value=unit;
+  const sqft=Number(a.square_footage);
+  if(Number.isFinite(sqft) && sqft>0){ const shown=unit==="sqm"?Math.round(sqft/SQFT_PER_SQM):sqft; entry.value=shown.toLocaleString("en-GB"); }
+  else entry.value="";
+  entry.placeholder=unit==="sqm"?"e.g. 110 m²":"e.g. 1,200 sq ft";
+  document.querySelectorAll(".unit-toggle button").forEach(btn=>btn.setAttribute("aria-pressed", btn.dataset.unit===unit?"true":"false"));
+}
 function show(i){ step=Math.max(0,Math.min(4,i)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
-  $("#back").style.visibility=step?"visible":"hidden"; $("#next").textContent=step===4?"Submit fact find":"Continue"; updateFinancialReview(); }
+  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; updateFinancialReview(); }
 function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="status "+(c||""); }
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
 function showErr(errs){ clearErr(); const entries=Object.entries(errs||{}); const fieldLevel=entries.some(([k])=>/^prop_\d+_/.test(k)); let first=null, firstEl=null; for(const [k,m] of entries){ if(fieldLevel && k==="additional_properties") continue; const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad");} if(first===null && (el||e)){ first=k; firstEl=el||e; } } if(firstEl && typeof firstEl.scrollIntoView==="function") firstEl.scrollIntoView({behavior:"smooth",block:"center"}); return first; }
