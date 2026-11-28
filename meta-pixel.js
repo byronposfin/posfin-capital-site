@@ -4,6 +4,8 @@
    Lead is not sent from here. fact-find.js calls PosfinMeta.trackLead(eventId)
    after /api/factfind returns a successful submit, with the same event id the
    server sends to the Conversions API.
+   Contact is not sent from here. whatsapp-chat.js calls PosfinMeta.trackContact()
+   when someone clicks Chat on WhatsApp, and only when marketing consent allows.
 
    Cookie consent: cookie-policy.html describes a banner, but nothing in this
    repo stores a choice or blocks tags. This file therefore loads immediately.
@@ -93,6 +95,17 @@
     window.fbq("track", "Lead", data, { eventID: String(eventId) });
   }
 
+  function trackContact(params) {
+    if (!marketingAllowed()) return false;
+    boot();
+    if (!window.fbq) return false;
+    var data = params && typeof params === "object"
+      ? params
+      : { content_name: "WhatsApp", content_category: "contact" };
+    window.fbq("track", "Contact", data);
+    return true;
+  }
+
   function leadContext() {
     var allowed = marketingAllowed();
     return {
@@ -110,6 +123,7 @@
     createEventId: createEventId,
     leadContext: leadContext,
     trackLead: trackLead,
+    trackContact: trackContact,
     boot: boot,
   };
 

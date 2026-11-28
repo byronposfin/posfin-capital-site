@@ -3,6 +3,16 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/whatsapp",
+      "destination": "https://wa.me/447398554584?text=Hi%20Posfin%2C%20I%20have%20an%20enquiry",
+      "statusCode": 302
+    },
+    {
+      "source": "/wa",
+      "destination": "https://wa.me/447398554584?text=Hi%20Posfin%2C%20I%20have%20an%20enquiry",
+      "statusCode": 302
+    },
+    {
       "source": "/get-options",
       "destination": "/get-your-options",
       "permanent": false

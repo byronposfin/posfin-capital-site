@@ -416,6 +416,12 @@ test('the browser pixel queues PageView, ViewContent on the fact find, and Lead 
   assert.equal(lead[3].eventID, EVENT);
   assert.equal(lead[3].event_id, undefined);
 
+  home.window.PosfinMeta.trackContact();
+  const contact = home.calls().find((call) => call[1] === 'Contact');
+  assert.equal(contact[0], 'track');
+  assert.equal(contact[2].content_name, 'WhatsApp');
+  assert.equal(contact[2].content_category, 'contact');
+
   const direct = runPixel({ path: '/fact-find' });
   assert.equal(direct.calls().some((call) => call[1] === 'ViewContent'), true);
 
@@ -425,6 +431,7 @@ test('the browser pixel queues PageView, ViewContent on the fact find, and Lead 
   assert.equal(blocked.window.fbq, undefined);
   assert.deepEqual(blocked.inserted, []);
   blocked.window.PosfinMeta.trackLead(EVENT);
+  assert.equal(blocked.window.PosfinMeta.trackContact(), false);
   assert.equal(blocked.window.fbq, undefined);
   blocked.listeners['posfin:cookie-consent']({ detail: { marketing: true } });
   assert.equal(blocked.calls().some((call) => call[1] === 'PageView'), true);
