@@ -7,6 +7,7 @@ import {
 } from '../lib/el-lor-html.js';
 import { loadSeed } from '../lib/el-lor-seed.js';
 import { sharedElLorStore } from '../lib/el-lor-store.js';
+import { LEGACY_LOR_MESSAGE, legacyLorEnabled } from '../lib/el-lor-flag.js';
 import { lorLockApplies, releasedLorForRef } from '../lib/lor-lock.js';
 import { supabaseAccessToken } from '../lib/staff-auth.js';
 
@@ -99,6 +100,9 @@ export async function handleElLorDesk(req, res, deps = {}) {
         return sendHtml(res, 403, renderCasePage(view));
       }
       const view = presentCase(store, row, now, { env, failures: result.failures || [] });
+      if (result.error === 'retired') {
+        return sendHtml(res, 410, renderElLorMessage('Lender-copy LOR retired', LEGACY_LOR_MESSAGE));
+      }
       if (result.error === 'processing') view.processing = { ...view.processing, enabled: false, reason: result.reason || view.processing.reason };
       return sendHtml(res, result.status || 400, renderCasePage(view));
     }
@@ -115,6 +119,9 @@ export async function handleElLorDesk(req, res, deps = {}) {
     }
     const row = store.seedRow(ref);
     if (!row) return sendHtml(res, 404, renderElLorMessage('Not on this desk', 'That case reference is not on the desk.'));
+    if (query.doc === 'lor' && !legacyLorEnabled(env)) {
+      return sendHtml(res, 410, renderElLorMessage('Lender-copy LOR retired', LEGACY_LOR_MESSAGE));
+    }
     if (query.doc === 'el' || query.doc === 'lor') {
       const doc = documentBody(store, row, query.doc, now);
       if (!doc) return sendHtml(res, 404, renderElLorMessage('No document', 'There is no current document of that kind to view.'));

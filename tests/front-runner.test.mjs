@@ -218,9 +218,13 @@ test('property answers and the illustration can be repeated on the lending optio
     snapshot: {
       address: '1 Test Street', postcode: 'SW1A 1AA', loan_amount: 200000,
       property_tenure: 'Leasehold', lease_years_remaining: 82,
-      property_first_charge_status: 'Mortgage Expiring Within Three Months',
-      property_second_charge_lender: 'HSBC UK',
-      front_runner_gross: 247000, front_runner_redemptions: 45000,
+      first_charge_status: 'Mortgage Expiring Within Three Months',
+      second_charge_lender: 'HSBC UK',
+      front_runner: 'Yes',
+      charges_redemptions: 'Add on top of requested amount',
+      legal_allowance: '2000',
+      contingency: 'Not sure',
+      solicitor_choice: 'Panel solicitor',
     },
     versionNo: 1, diff: [], reference: 'TEST', createdAt: '2026-11-28',
   });
@@ -230,6 +234,8 @@ test('property answers and the illustration can be repeated on the lending optio
   assert.match(model.text, /Years remaining on the lease: 82/);
   assert.match(model.text, /HSBC UK/);
   assert.match(model.text, /Mortgage Expiring Within Three Months/);
-  assert.match(model.text, /gross loan £247,000/);
-  assert.doesNotMatch(model.text, /interest rate|\bapr\b|12%|90 days/i);
+  assert.match(model.text, /Front Runner: Yes/);
+  assert.match(model.text, /Charges and redemptions: Add on top of requested amount/);
+  assert.match(model.text, /Solicitor choice: Panel solicitor/);
+  assert.doesNotMatch(model.text, /247,?000|interest rate|\bapr\b|12%|90 days/i);
 });
