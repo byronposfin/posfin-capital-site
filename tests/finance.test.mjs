@@ -29,6 +29,8 @@ test('strict money: explicit zero, unknown, malformed and negative remain distin
  for(const v of [null,undefined,'','TBC','Not sure'])assert.equal(money(v),null);
  for(const v of [-1,'-100','40-50k','1,2,3','1e3',Infinity,'£5,000.10'])assert.ok(Number.isNaN(money(v)),String(v));
  assert.equal(money('£40,000'),40000);
+ for(const v of ['£200,000','200000','200k','£200k','200K','£ 200,000','£200\u00A0000'])assert.equal(money(v),200000,String(v));
+ assert.equal(money('1.5m'),1500000);
 });
 test('unknown debts stay unresolved over validation + JSON + repeat; no false facility or LTV',()=>{
  for(const value of [null,'','Not sure','TBC']){

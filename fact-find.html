@@ -32,7 +32,7 @@ label.l{display:block;font:600 12px/1.2 var(--mono);letter-spacing:.08em;text-tr
 input[type=text],input[type=email],input[type=tel],input[type=date],select,textarea{width:100%;min-height:50px;border-radius:12px;border:1.5px solid #C9D3DF;background:#fff;padding:12px 14px;font:16px var(--sans);color:var(--ink)}
 textarea{min-height:96px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500);box-shadow:0 0 0 4px rgba(15,184,201,.18)}
-.why{display:block;margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}.err{color:var(--err);font-size:13px;margin-top:5px;min-height:0}.bad{border-color:var(--err)!important}
+.why{display:block;margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}.err{color:var(--err);font-size:13px;margin-top:5px;min-height:0}.bad{border-color:var(--err)!important;scroll-margin:88px}
 .dob{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
 .dob-part{display:flex;flex-direction:column;gap:4px;font:600 11px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#4A5B75}
 .dob-part input{text-align:left}
@@ -125,5 +125,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500
   </form>
   <p class="risk">Your home may be repossessed if you do not keep up repayments on a mortgage or any other debt secured on it. Posfin Capital Limited is an authorised credit broker and not a lender. An enquiry is not an application or an offer of finance.</p>
 </main>
-<script type="module" src="/fact-find.js?v=20261127-meta3"></script>
+<script type="importmap">
+{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261128-property","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-property","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-property","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261128-property"}}
+</script>
+<script type="module" src="/fact-find.js?v=20261128-property"></script>
 </body></html>

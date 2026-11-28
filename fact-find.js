@@ -1,14 +1,14 @@
 import {createLandJourney} from '/lib/ff-land-ui.js';
 import {isLand} from '/lib/ff-land.js';
-import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261120-address";
-import { renderProperties } from "/lib/ff-properties.js?v=20261121-factfind";
+import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261128-property";
+import { renderProperties } from "/lib/ff-properties.js?v=20261128-property";
 import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
-import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261104-live";
+import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property";
 import { FINDER_MARKUP, bindSecurityAddressPicker } from "/lib/ff-address-picker.js?v=20261120-address";
-import { money, renderScorecard } from "/lib/ff-finance.js?v=20261121-factfind";
+import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-property";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
-import * as S from "/lib/ff-schema.js?v=20261126-factfind";
+import * as S from "/lib/ff-schema.js?v=20261128-property";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -189,8 +189,9 @@ function show(i){ step=Math.max(0,Math.min(4,i)); document.querySelectorAll(".st
   $("#back").style.visibility=step?"visible":"hidden"; $("#next").textContent=step===4?"Submit fact find":"Continue"; updateFinancialReview(); }
 function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="status "+(c||""); }
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
-function showErr(errs){ clearErr(); let first=null; for(const [k,m] of Object.entries(errs||{})){ const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad"); if(first===null) first=k;} } return first; }
-function stepErrors(i){ const a=collect(), {errors}=S.validate(a,true,testMode); const keys=STEPS[i].f.map(x=>x[0]);if(i===1)keys.push("total_properties_owned","additional_properties"); const out={}; for(const k of keys) if(errors[k]) out[k]=errors[k]; return out; }
+function showErr(errs){ clearErr(); const entries=Object.entries(errs||{}); const fieldLevel=entries.some(([k])=>/^prop_\d+_/.test(k)); let first=null, firstEl=null; for(const [k,m] of entries){ if(fieldLevel && k==="additional_properties") continue; const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad");} if(first===null && (el||e)){ first=k; firstEl=el||e; } } if(firstEl && typeof firstEl.scrollIntoView==="function") firstEl.scrollIntoView({behavior:"smooth",block:"center"}); return first; }
+function stepErrors(i){ const a=collect(), {errors}=S.validate(a,true,testMode); const keys=STEPS[i].f.map(x=>x[0]);if(i===1)keys.push("total_properties_owned","additional_properties"); const out={}; for(const k of keys) if(errors[k]) out[k]=errors[k]; if(i===1) for(const [k,v] of Object.entries(errors)) if(/^prop_\d+_/.test(k)) out[k]=v; return out; }
+function commitFocus(){ const el=document.activeElement; if(el && el!==document.body && typeof el.blur==="function") el.blur(); }
 function setMode(m, why){ mode=m; const el=$("#mode");
   el.textContent = m==="server" ? (testMode?"Preview · saved to test database":"Saved securely") : "Saved on this device only";
   el.className="mode"+(m==="local"?" local":"");
@@ -222,6 +223,7 @@ const lcode=()=>{const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",b=new Uint8Array(12)
 const norm=c=>String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/(.{4})(?=.)/g,"$1-");
 
 async function doSave(){
+  commitFocus();
   $("#save").disabled=true;
   try{
     for(let attempt=0; attempt<2; attempt++){
@@ -297,6 +299,7 @@ async function submit(){
 }
 let nextBusy=false;
 $("#next").addEventListener("click",async()=>{
+  commitFocus();
   if(step===4) return submit();
   const e=stepErrors(step);
   if(Object.keys(e).length){ showErr(e); setStatus("Please check the highlighted answers.","bad"); return; }
