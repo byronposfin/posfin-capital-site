@@ -1,14 +1,14 @@
 import {createLandJourney} from '/lib/ff-land-ui.js';
 import {isLand} from '/lib/ff-land.js';
-import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261128-property";
-import { renderProperties } from "/lib/ff-properties.js?v=20261128-property";
+import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261128-property2";
+import { renderProperties } from "/lib/ff-properties.js?v=20261128-property2";
 import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
-import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property";
+import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, bindSecurityAddressPicker } from "/lib/ff-address-picker.js?v=20261120-address";
-import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-property";
+import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-property2";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
-import * as S from "/lib/ff-schema.js?v=20261128-property";
+import * as S from "/lib/ff-schema.js?v=20261128-property2";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -191,6 +191,7 @@ function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="sta
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
 function showErr(errs){ clearErr(); const entries=Object.entries(errs||{}); const fieldLevel=entries.some(([k])=>/^prop_\d+_/.test(k)); let first=null, firstEl=null; for(const [k,m] of entries){ if(fieldLevel && k==="additional_properties") continue; const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad");} if(first===null && (el||e)){ first=k; firstEl=el||e; } } if(firstEl && typeof firstEl.scrollIntoView==="function") firstEl.scrollIntoView({behavior:"smooth",block:"center"}); return first; }
 function stepErrors(i){ const a=collect(), {errors}=S.validate(a,true,testMode); const keys=STEPS[i].f.map(x=>x[0]);if(i===1)keys.push("total_properties_owned","additional_properties"); const out={}; for(const k of keys) if(errors[k]) out[k]=errors[k]; if(i===1) for(const [k,v] of Object.entries(errors)) if(/^prop_\d+_/.test(k)) out[k]=v; return out; }
+function stepForKey(k){ if(k==="total_properties_owned"||k==="additional_properties"||/^prop_\d+_/.test(k)) return 1; return STEPS.findIndex(s=>s.f.some(x=>x[0]===k)); }
 function commitFocus(){ const el=document.activeElement; if(el && el!==document.body && typeof el.blur==="function") el.blur(); }
 function setMode(m, why){ mode=m; const el=$("#mode");
   el.textContent = m==="server" ? (testMode?"Preview · saved to test database":"Saved securely") : "Saved on this device only";
@@ -273,7 +274,7 @@ function trackMetaLead(eventId){
   try{ if(eventId&&window.PosfinMeta&&typeof window.PosfinMeta.trackLead==="function") window.PosfinMeta.trackLead(eventId); }catch(e){}
 }
 async function submit(){
-  const all=S.validate(collect(),true,testMode).errors; if(Object.keys(all).length){ const k=showErr(all); const si=["total_properties_owned","additional_properties"].includes(k)?1:STEPS.findIndex(s=>s.f.some(x=>x[0]===k)); if(si>=0) show(si); setStatus("Please check the highlighted answers.","bad"); return; }
+  const all=S.validate(collect(),true,testMode).errors; if(Object.keys(all).length){ const k=showErr(all); const si=stepForKey(k); if(si>=0) show(si); setStatus("Please check the highlighted answers.","bad"); return; }
   if(!code && !(await save(true))) return;
   $("#next").disabled=true; setStatus("Submitting…");
   try{
@@ -281,7 +282,7 @@ async function submit(){
       const metaLead=metaLeadContext();
       const {status,j}=await api({action:"submit",code,answers:collect(),meta_lead:metaLead});
       if(down(status)){ setMode("local", j.error); $("#next").disabled=false; return submit(); }
-      if(!j.ok){ if(j.fieldErrors) showErr(j.fieldErrors); setStatus(j.message||"Could not submit. Please check your answers.","bad"); return; }
+      if(!j.ok){ if(j.fieldErrors){ const k=showErr(j.fieldErrors); const si=stepForKey(k); if(si>=0) show(si); } setStatus(j.message||"Could not submit. Please check your answers.","bad"); return; }
       if(j.testMode||looksLikeTestLead(collect())) namedTest=true;
       if(!(testMode||namedTest)&&metaLead.marketing!==false) trackMetaLead(metaLead.event_id);
       const summary=routeCard(collect())+renderScorecard(collect())+renderProperties(collect());
