@@ -24,6 +24,8 @@ import { drainLeadOps } from "../lib/lead-ops.js";
 import { drainSheet } from "../lib/lead-sheet.js";
 import { isVerifyRequest, SYNTHETIC } from "../lib/verify-request.js";
 import { validate } from "../lib/ff-schema.js";
+import { applyStoredQuote, formatQuotePounds, quoteFrontRunner } from "../lib/ff-frontrunner-pricing.js";
+import { canonicalProduct, FRONT_RUNNER_PRODUCT_NAMES } from "../lib/ff-frontrunner-staff.js";
 import { POSFIN_PHONE_DISPLAY } from "../lib/contact.js";
 import { looksLikeTestLead, referencePrefix, responseTestMode } from "../lib/ff-test-lead.js";
 import { buildBrokaSpine } from "../lib/broka-spine.js";
@@ -173,6 +175,9 @@ export default async function handler(req, res) {
   const cfg = readConfig();
   try {
     if (req.method === "GET") {
+      if (/[?&]staff=front-runner(?:&|$)/.test(String(req.url || ""))) {
+        return send(res, 200, { ok: true, products: FRONT_RUNNER_PRODUCT_NAMES });
+      }
       // Staff dashboard (/admin/leads) bootstrap: Supabase URL + PUBLISHABLE key only (public by design; RLS protects data).
       if (/[?&]client=admin(&|$)/.test(String(req.url || ""))) {
         if (!cfg.ok || cfg.backendName !== "leads") return send(res, 200, { ok: false, error: "admin_not_configured" });
@@ -200,6 +205,16 @@ export default async function handler(req, res) {
       body.answers.ai_call_consent = false;
     }
     const action = String(body.action || "");
+    if (action === "quote") {
+      const quoted = quoteFrontRunner(body && body.answers);
+      if (!quoted) return send(res, 200, { ok: false });
+      return send(res, 200, {
+        ok: true,
+        netLoan: formatQuotePounds(quoted.netLoan),
+        grossLoan: formatQuotePounds(quoted.grossLoan),
+        redemptions: formatQuotePounds(quoted.redemptions),
+      });
+    }
     if (!["save", "load", "submit"].includes(action)) return send(res, 400, { ok: false, error: "unknown_action" });
     const meta = cfg.backend.meta ? { p_meta: buildMeta(cfg, req, body) } : {};
 
@@ -210,6 +225,8 @@ export default async function handler(req, res) {
     if (action === "save") {
       const testMode = responseTestMode(cfg, body.answers);
       const parsed = validate(body.answers, false, !!cfg.backend.test);
+      rememberProduct(parsed.clean);
+      applyStoredQuote(parsed.clean);
       const clean = stampSpine(parsed.clean), errors = parsed.errors;
       if (errors._) return send(res, 400, { ok: false, error: "bad_input" });
       let code = normCode(body.code), isNew = false;
@@ -237,6 +254,8 @@ export default async function handler(req, res) {
     if (!codeOk(code)) return send(res, 400, { ok: false, error: "bad_code" });
     const testMode = responseTestMode(cfg, body.answers);
     const parsed = validate(body.answers, true, !!cfg.backend.test);
+    rememberProduct(parsed.clean);
+    applyStoredQuote(parsed.clean);
     const clean = stampSpine(parsed.clean), errors = parsed.errors;
     if(isLand(clean)&&belowMinimum(clean))return send(res,422,{ok:false,error:"below_minimum",message:"Below minimum value",no_chase:true});
     if (Object.keys(errors).length) return send(res, 422, { ok: false, error: "validation", fieldErrors: errors, message: "Please check the highlighted answers." });
@@ -276,6 +295,13 @@ export default async function handler(req, res) {
 }
 
 // A name or note containing TEST is still saved. Mark the row so live counts exclude it.
+function rememberProduct(clean) {
+  if (!clean) return clean;
+  const product = canonicalProduct(clean.front_runner_product);
+  if (product) clean.front_runner_product = product;
+  else delete clean.front_runner_product;
+  return clean;
+}
 async function markDeclaredTest(cfg, resumeHash) {
   const key = String(process.env.FF_ALERT_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   if (!key || !cfg.url || !/^[0-9a-f]{64}$/.test(resumeHash)) return;
