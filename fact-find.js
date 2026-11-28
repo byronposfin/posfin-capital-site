@@ -1,7 +1,6 @@
 import {createLandJourney} from '/lib/ff-land-ui.js';
 import {isLand} from '/lib/ff-land.js';
 import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261128-property2";
-import { renderProperties } from "/lib/ff-properties.js?v=20261128-property2";
 import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, bindSecurityAddressPicker } from "/lib/ff-address-picker.js?v=20261120-address";
@@ -285,8 +284,7 @@ async function submit(){
       if(!j.ok){ if(j.fieldErrors){ const k=showErr(j.fieldErrors); const si=stepForKey(k); if(si>=0) show(si); } setStatus(j.message||"Could not submit. Please check your answers.","bad"); return; }
       if(j.testMode||looksLikeTestLead(collect())) namedTest=true;
       if(!(testMode||namedTest)&&metaLead.marketing!==false) trackMetaLead(metaLead.event_id);
-      const summary=routeCard(collect())+renderScorecard(collect())+renderProperties(collect());
-      $("#ff").innerHTML='<h2>Your fact find is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p>'+summary+'<p><a href="/">Back to the home page</a></p>';
+      $("#ff").innerHTML='<h2>Your fact find is saved</h2><p id="submittedReference"></p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p><p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
       $("#submittedReference").textContent="Reference: "+j.reference+((testMode||namedTest)?" — test, excluded from live lead counts and alerts":"");
       window.scrollTo({top:0,behavior:"smooth"});
     } else {
