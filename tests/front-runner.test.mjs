@@ -2,26 +2,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validate, SECOND_CHARGE_LENDER_OPTIONS } from '../lib/ff-schema.js';
-import { projectFrontRunner, startingFigure, adjustedLoan, PLACEHOLDER_PENDING_NHF_FIGURES } from '../lib/ff-frontrunner-pricing.js';
+import { NHF_DEFAULT_TERM_MONTHS, applyStoredQuote, formatQuotePounds, priceNhf, quoteFrontRunner } from '../lib/ff-frontrunner-pricing.js';
+import { FRONT_RUNNER_PRODUCT_NAMES, canonicalProduct } from '../lib/ff-frontrunner-staff.js';
 import {
   BUSINESS_USE_CHECKBOX, BUSINESS_USE_INFO, DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE,
-  DISCUSSED_WITH_OPTIONS, ELIGIBILITY_LINE, FRONT_RUNNER_PRODUCT_NAMES, INDICATIVE_LINE, INTRO_POPUP,
+  DISCUSSED_WITH_OPTIONS, ELIGIBILITY_LINE, INDICATIVE_LINE, INTRO_POPUP, LENDER_CONFIRMATION,
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
-  clientResultLines, defaultSlider, frontRunnerSectionHtml, illustrate, illustrateFromAnswers,
+  clientResultLines, defaultSlider, frontRunnerSectionHtml, illustrate,
   introModalHtml, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { buildLorModel, checkLorText } from '../lib/lor-report.js';
 
 const BANNED = /interest rate|monthly rate|\bapr\b|12\s*%|broker fee|\b90\s+days\b|three months|per month|\bpremium\b|starting figure|projected/i;
 
-test('placeholder pricing matches the worked example', () => {
-  assert.equal(PLACEHOLDER_PENDING_NHF_FIGURES, true);
-  assert.equal(startingFigure(50000, 45000), 95000);
-  const priced = projectFrontRunner(95000);
-  assert.equal(priced.projected, 135000);
-  assert.equal(priced.premium, 40000);
-  assert.equal(adjustedLoan(200000, 40000), 240000);
-  assert.equal(projectFrontRunner(190000).projected, 270000);
+test('NHF pricing matches Byron\'s calculator sheet', () => {
+  assert.equal(NHF_DEFAULT_TERM_MONTHS, 3);
+  assert.equal(priceNhf(26000, 3).gross, 33622.25);
+  assert.equal(priceNhf(95000, 3).gross, 122494.25);
+  assert.equal(priceNhf(95000, 6).gross, 138588.5);
+  const quoted = quoteFrontRunner({
+    front_runner: 'Yes', front_runner_amount: 50000, front_runner_redemptions: 45000,
+    loan_amount: 200000, property_value: 400000, first_charge_balance: 100000,
+    legal_allowance: 2000, contingency: 5000,
+  });
+  assert.equal(quoted.pricedNet, 95000);
+  assert.equal(quoted.formulaGross, 122494.25);
+  assert.equal(quoted.grossLoan, 234494.25);
+  assert.equal(quoted.netLoan, 200000);
+  assert.equal(quoted.redemptions, 45000);
+  const shown = [formatQuotePounds(quoted.netLoan), formatQuotePounds(quoted.grossLoan), formatQuotePounds(quoted.redemptions)].join('\n');
+  assert.equal(shown.includes('£200,000'), true);
+  assert.equal(shown.includes('£234,494.25'), true);
+  assert.doesNotMatch(shown, /%|month|interest|fee/i);
 });
 
 test('slider max keeps the first charge plus the amount at or under 50% LTV', () => {
@@ -49,18 +61,15 @@ test('illustration uses the example numbers and only three client figures', () =
     contingency: DEFAULT_CONTINGENCY,
   });
   assert.equal(picture.starting, 95000);
-  assert.equal(picture.projected, 135000);
-  assert.equal(picture.premium, 40000);
-  assert.equal(picture.adjusted, 240000);
-  assert.equal(picture.gross, 247000);
+  assert.equal(picture.gross, null);
   assert.equal(picture.netLoan, 200000);
   assert.equal(picture.laterNet, 150000);
   assert.equal(picture.ltv, 37.5);
   assert.equal(picture.maximum, 100000);
-  const lines = clientResultLines(picture);
+  const lines = clientResultLines({ ...picture, gross: 234494.25 });
   assert.deepEqual(lines, [
     'Net loan: £200,000',
-    'Gross loan: £247,000',
+    'Gross loan: £234,494.25',
     'Mandatory redemptions total: £45,000',
   ]);
   assert.equal(lines.length, 3);
@@ -84,8 +93,10 @@ test('client copy stays inside the compliance lines', () => {
   assert.equal(INTRO_POPUP.body, 'Based on your answers, you may qualify for our Front Runner product. Front Runner is available up to 50% loan-to-value (LTV). Subject to status, valuation and lender criteria.');
   assert.equal(INTRO_POPUP.button, 'Continue');
   assert.equal(SPEED_POPUP.title, 'How fast can Front Runner complete?');
-  assert.equal(SPEED_POPUP.body, 'Typically 3 to 5 working days when everything is clean and there are no redemption delays. Redemptions are now much faster thanks to instant title downloads and our instant redemption chase. This is a realistic guide, not a guarantee.');
+  assert.equal(SPEED_POPUP.body, 'Typically 3 to 5 working days when everything is clean and there are no redemption delays. Redemptions are now much faster thanks to instant title downloads and our instant redemption chase.');
+  assert.equal(SPEED_POPUP.caveat, 'This is a guide only, not a guarantee. Timing, the amount available and all other details must be confirmed by the lender, and depend on valuation, legal work and the lender\'s own checks.');
   assert.equal(SPEED_POPUP.button, 'Continue');
+  assert.equal(LENDER_CONFIRMATION, 'Indicative only. All figures and details must be confirmed by the lender.');
   assert.equal(BUSINESS_USE_INFO, 'Front Runner is for business use: the majority of the Front Runner loan must be used for business purposes.');
   assert.equal(BUSINESS_USE_CHECKBOX, 'I confirm that the majority of the Front Runner loan is for business use. This is my own declaration.');
   assert.equal(ELIGIBILITY_LINE, 'You may qualify for up to 50% LTV based on your equity');
@@ -95,11 +106,10 @@ test('client copy stays inside the compliance lines', () => {
   assert.match(copy, /3 to 5 working days/);
   const source = readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8');
   assert.match(source, /PENDING_BYRON_COMPLIANCE_SIGNOFF/);
-  assert.match(source, /PENDING_BYRON_SIGNOFF/);
-  assert.match(source, /pending Byron's confirmation/);
-  assert.match(source, /voice transcription/);
+  assert.doesNotMatch(source, /KPC|Broka|12%|interest rate|FCA authorised/i);
   const pricing = readFileSync(new URL('../lib/ff-frontrunner-pricing.js', import.meta.url), 'utf8');
-  assert.match(pricing, /PLACEHOLDER_PENDING_NHF_FIGURES/);
+  assert.match(pricing, /NHF_DEFAULT_TERM_MONTHS = 3/);
+  assert.doesNotMatch(readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8'), /ff-frontrunner-pricing|KPC|12%/);
 });
 
 test('the public section is the short declaration, and staff fields stay off it', () => {
@@ -113,8 +123,10 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(client, /Contingency \(£\)/);
   assert.match(client, /value="2000"/);
   assert.match(client, /value="5000"/);
-  assert.match(client, new RegExp(SOLICITOR_OPTIONS[0]));
-  assert.match(client, /more historic/);
+  assert.match(client, /Panel solicitor/);
+  assert.match(client, /Borrower(?:'|&#39;)s own solicitor/);
+  assert.doesNotMatch(client, /more historic/);
+  assert.match(client, /Indicative only\. All figures and details must be confirmed by the lender\./);
   assert.match(client, /id="declared"/);
   assert.doesNotMatch(client, /checked/);
   assert.doesNotMatch(client, /Discussed with|Internal note|Jody Martin|describe the business use|majority of the mandatory redemptions|majority of the loan above/);
@@ -122,8 +134,12 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(staff, /data-fr-staff="1"/);
   assert.match(staff, /Discussed with/);
   assert.match(staff, /Majority business use covered in discussion/);
-  assert.deepEqual(FRONT_RUNNER_PRODUCT_NAMES, ['Jody Martin', 'Charlene Deals Now', 'Green Eco Funding', 'Certain Bridge', 'KPC']);
-  for (const name of FRONT_RUNNER_PRODUCT_NAMES) assert.match(staff, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.deepEqual(FRONT_RUNNER_PRODUCT_NAMES, ['Certain Bridge', 'Green Eco Funding', 'Now Capital', 'KPC', 'Jody Martin (name to confirm)']);
+  assert.equal(canonicalProduct('Charlene Deals Now'), 'Now Capital');
+  assert.equal(canonicalProduct('Jody Martin'), 'Jody Martin (name to confirm)');
+  assert.equal(canonicalProduct('KPC'), 'KPC');
+  assert.equal(canonicalProduct('A law firm LLP'), '');
+  assert.doesNotMatch(client + staff, /KPC|Now Capital|Certain Bridge|Green Eco|Jody Martin/);
   assert.deepEqual(DISCUSSED_WITH_OPTIONS, ['Byron Hill', 'Chris']);
   const intro = introModalHtml();
   const speed = speedModalHtml();
@@ -159,7 +175,8 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
   assert.equal(saved.clean.front_runner, 'Yes');
   assert.equal(saved.clean.front_runner_amount, 50000);
   assert.equal(saved.clean.front_runner_ltv, 37.5);
-  assert.equal(saved.clean.front_runner_gross, 247000);
+  applyStoredQuote(saved.clean);
+  assert.equal(saved.clean.front_runner_gross, 234494.25);
   assert.equal(saved.clean.front_runner_redemptions, 45000);
   assert.equal(saved.clean.legal_allowance, 2000);
   assert.equal(saved.clean.contingency, 5000);
@@ -185,14 +202,15 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
     contingency: 5000,
   }, false, false);
   assert.equal(fromCharges.clean.front_runner_redemptions, 45000);
-  assert.equal(fromCharges.clean.front_runner_gross, 247000);
+  applyStoredQuote(fromCharges.clean);
+  assert.equal(fromCharges.clean.front_runner_gross, 234494.25);
   const declined = validate({ front_runner: 'No', front_runner_amount: 50000, front_runner_gross: 247000, declared: true }, false, false);
   assert.equal(declined.clean.front_runner, 'No');
   assert.equal(declined.clean.front_runner_amount, undefined);
   assert.equal(declined.clean.front_runner_gross, undefined);
   assert.equal(declined.clean.declared, undefined);
-  const view = illustrateFromAnswers(saved.clean);
-  assert.equal(view.picture.gross, 247000);
+  assert.equal(validate({ front_runner: 'Yes', solicitor_option: 'Panel solicitor (more historic)' }, false, false).clean.solicitor_option, 'Panel solicitor');
+  assert.equal(canonicalProduct('Charlene Deals Now'), 'Now Capital');
 });
 
 test('property answers and the illustration can be repeated on the lending options report in pounds', () => {

@@ -9,7 +9,7 @@ import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-checklist"
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
 import * as S from "/lib/ff-schema.js?v=20261128-frontrunner";
-import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, clientResultLines, defaultSlider, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261128-frontrunner2";
+import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, defaultSlider, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261128-frontrunner3";
 import { loanAmountSteps, nearestLoanStep, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261128-checklist";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
@@ -481,8 +481,37 @@ function syncFrontRunner(){
   const elig=document.getElementById("frontRunnerEligibility");
   if(elig) elig.textContent=available?ELIGIBILITY_LINE:"";
   const results=document.getElementById("frontRunnerResults");
-  if(results) results.innerHTML=available?renderFrontRunnerFigures(clientResultLines(view.picture)):"";
+  if(results && !available) results.innerHTML="";
+  if(available) scheduleFrontRunnerQuote();
   if(complete && step===4 && !block.classList.contains("hide")) openModal("frontRunnerIntro","posfin_ff_fr_intro");
+}
+let quoteSerial=0, quoteTimer=0;
+function scheduleFrontRunnerQuote(){
+  clearTimeout(quoteTimer);
+  quoteTimer=setTimeout(()=>{ refreshFrontRunnerQuote(); }, 180);
+}
+async function refreshFrontRunnerQuote(){
+  const results=document.getElementById("frontRunnerResults");
+  const yes=document.getElementById("front_runner")?.value==="Yes";
+  if(!results || !yes){ if(results) results.innerHTML=""; return; }
+  const serial=++quoteSerial;
+  const {j}=await api({action:"quote", answers:collect()});
+  if(serial!==quoteSerial) return;
+  if(!j || !j.ok || !j.grossLoan){ results.innerHTML=""; return; }
+  results.innerHTML=renderFrontRunnerFigures([`Net loan: ${j.netLoan}`,`Gross loan: ${j.grossLoan}`,`Mandatory redemptions total: ${j.redemptions}`]);
+}
+async function loadStaffProducts(){
+  if(!assisted) return;
+  const select=document.getElementById("front_runner_product");
+  if(!select) return;
+  try{
+    const response=await fetch("/api/factfind?staff=front-runner",{cache:"no-store"});
+    const body=await response.json();
+    if(!body || !Array.isArray(body.products)) return;
+    const current=select.value;
+    select.innerHTML=`<option value="">Please select</option>${body.products.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join("")}`;
+    if(current) select.value=current;
+  }catch(e){}
 }
 function mountFrontRunner(){
   const stepEl=document.querySelector('.step[data-i="4"]');
@@ -492,6 +521,7 @@ function mountFrontRunner(){
   stepEl.append(holder.firstElementChild);
   document.body.insertAdjacentHTML("beforeend", introModalHtml()+speedModalHtml());
   document.getElementById("declared")?.addEventListener("change", onDeclaredChange);
+  loadStaffProducts();
 }
 function show(i){ step=Math.max(0,Math.min(4,i)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
