@@ -56,3 +56,10 @@ test('first charge pounds, digits and 200k pass once the further charge and arre
   assert.equal(a.clean.additional_properties[0].postcode,'SW1A 1AA');
  }
 });
+test('blank additional properties opened by the portfolio count do not block continue',()=>{
+ const a=validate({total_properties_owned:'3',security_address:'1 Primary Road',security_postcode:'SW1A 1AA',additional_properties:[{property_id:'security-blank'},{property_id:'security-filled',address:'1 High Street',postcode:'SW1A 1AA'}]},true,false);
+ assert.equal(a.errors.additional_properties,undefined);
+ assert.equal(a.clean.additional_properties.length,1);
+ assert.equal(a.clean.additional_properties[0].address,'1 High Street');
+ assert.equal(a.clean.total_properties_owned,3);
+});

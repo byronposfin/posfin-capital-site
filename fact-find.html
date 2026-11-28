@@ -23,20 +23,25 @@ h1{font:600 34px/1.1 var(--serif);margin:0 0 8px;letter-spacing:-.02em}
 .notice{border:2px solid #8A1C1C;background:#FFF1F1;color:#5C1010;border-radius:12px;padding:12px 14px;font-weight:600;margin:0 0 16px}
 .honest{font-size:14px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 20px}
 .card{background:#fff;border-radius:20px;padding:26px;box-shadow:0 30px 60px -30px rgba(11,31,58,.35);border:1px solid var(--line)}
-.rail{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:22px}
+.rail{display:flex;gap:8px;margin-bottom:22px;overflow-x:auto;max-width:100%}.rail div{flex:0 0 auto;white-space:nowrap}
+@media(min-width:900px){.rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}.rail div{white-space:normal}}
 .rail div{font:600 11px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#8B98AB;padding-top:8px;border-top:4px solid #E6EDF3}
 .rail div.on{color:var(--navy-900);border-top-color:var(--teal-500)}.rail div.done{color:var(--brand-teal);border-top-color:var(--brand-teal)}
 h2{font:600 24px/1.2 var(--serif);margin:0 0 4px}.sub{color:var(--muted);font-size:14px;margin:0 0 18px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.full{grid-column:1/-1}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.grid>*{min-width:0;max-width:100%}.full{grid-column:1/-1}
 label.l{display:block;font:600 12px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#4A5B75;margin-bottom:7px}
-input[type=text],input[type=email],input[type=tel],input[type=date],select,textarea{width:100%;min-height:50px;border-radius:12px;border:1.5px solid #C9D3DF;background:#fff;padding:12px 14px;font:16px var(--sans);color:var(--ink)}
-textarea{min-height:96px;resize:vertical}
+input[type=text],input[type=email],input[type=tel],input[type=date],select,textarea{width:100%;max-width:100%;min-width:0;min-height:50px;height:50px;border-radius:12px;border:1.5px solid #C9D3DF;background:#fff;padding:12px 14px;font:16px var(--sans);color:var(--ink)}
+textarea{min-height:96px;height:auto;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500);box-shadow:0 0 0 4px rgba(15,184,201,.18)}
 .why{display:block;margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}.err{color:var(--err);font-size:13px;margin-top:5px;min-height:0}.bad{border-color:var(--err)!important;scroll-margin:88px}
-.dob{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+.dob{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;min-width:0}.dob select{width:100%;min-width:0;height:50px}
 .dob-part{display:flex;flex-direction:column;gap:4px;font:600 11px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#4A5B75}
 .dob-part input{text-align:left}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:15px}.chk input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--navy-900)}
+.team-row{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-start;margin:14px 0 16px}
+.team-row figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;width:92px}
+.team-row img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:center 18%;border:2px solid var(--teal-500);background:#e7f7f8}
+.team-row figcaption{font:600 11px/1.3 var(--sans);text-align:center;color:var(--navy-900)}
 .actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:999px;font:600 15px/1 var(--sans);border:0;cursor:pointer}
 .btn-primary{background:var(--navy-900);color:#fff}.btn-ghost{background:#fff;color:var(--navy-900);border:1.5px solid rgba(11,31,58,.25)}
@@ -68,7 +73,18 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500
 .risk{font-size:13px;color:var(--muted);margin-top:22px}
 .hide{display:none!important}
 .direct-contact{border:1px solid #cce4e2;border-left:4px solid #008f8a;border-radius:12px;background:#f4fbfa;padding:16px;margin:0 0 20px}.direct-contact p{font-size:14px;line-height:1.5;margin:8px 0}.direct-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.direct-contact .direct-note{color:var(--muted);font-size:13px}@media(max-width:480px){.direct-actions .btn{flex:1;text-align:center}}
-@media(max-width:640px){.grid{grid-template-columns:1fr}.card{padding:18px}.rail div{font-size:9.5px;letter-spacing:.02em}h1{font-size:28px}.actions .btn{flex:1}.resrow{flex-direction:column}}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:18px}.rail div{font-size:11px;letter-spacing:.04em}h1{font-size:28px}.actions .btn{flex:1}.resrow{flex-direction:column}.team-row figure{width:84px}}
+.amount-combo,.lender-combo{position:relative}
+.amount-list,.lender-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);max-height:240px;overflow:auto;background:#fff;border:1.5px solid #C9D3DF;border-radius:12px;box-shadow:0 16px 30px -20px rgba(11,31,58,.45)}
+.amount-list[hidden],.lender-list[hidden]{display:none}
+.amount-list button,.lender-list button{display:block;width:100%;text-align:left;background:#fff;border:0;min-height:44px;padding:10px 14px;font:16px var(--sans);color:var(--ink);cursor:pointer}
+.amount-list button[aria-selected=true],.amount-list button:hover,.lender-list button:hover{background:#F2FBFC}
+.lender-list p{margin:8px 14px 0;font:700 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--brand-teal)}
+.area-row{display:flex;gap:8px;align-items:stretch}.area-row input{flex:1;min-width:0}
+.unit-toggle{display:flex;border:1.5px solid #C9D3DF;border-radius:12px;overflow:hidden;flex:none}
+.unit-toggle button{min-height:50px;height:50px;padding:0 12px;border:0;background:#fff;font:600 14px var(--sans);color:var(--ink);cursor:pointer}
+.unit-toggle button[aria-pressed=true]{background:var(--navy-900);color:#fff}
+html,body{overflow-x:clip}
 .fund-card{margin:24px 0;background:#fff;border:1px solid #cce4e2;border-top:4px solid #008f8a;padding:22px;border-radius:10px}.eyebrow{font-size:11px;letter-spacing:.15em;font-weight:800;color:#008f8a}.cash-highlight{background:#eef8f6;padding:18px;margin:16px 0;border-radius:8px}.cash-highlight strong{display:block;font-size:36px;color:#008f8a}.fund-row{display:flex;justify-content:space-between;gap:18px;padding:11px 0;border-bottom:1px solid #e8e7e2}.fund-row strong{white-space:nowrap}.fund-emphasis{font-weight:700;color:#80601b}.fund-total{background:#1c184f;color:#fff;padding:16px;margin:12px -8px}.fund-note{font-size:13px;line-height:1.6;color:#626071}.fund-support,.fund-pending{padding:16px;background:#fff5dc;border-radius:8px;font-size:14px}.fund-pending ul{padding-left:20px}@media(max-width:480px){.fund-card{padding:14px}.fund-row{font-size:14px}.cash-highlight strong{font-size:30px}}
 </style>
 <script>
@@ -126,7 +142,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500
   <p class="risk">Your home may be repossessed if you do not keep up repayments on a mortgage or any other debt secured on it. Posfin Capital Limited is an authorised credit broker and not a lender. An enquiry is not an application or an offer of finance.</p>
 </main>
 <script type="importmap">
-{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261128-property2","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-property2","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-property2","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261128-property2"}}
+{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261128-checklist","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-checklist","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-checklist","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261128-checklist"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261128-property2"></script>
+<script type="module" src="/fact-find.js?v=20261128-checklist"></script>
 </body></html>

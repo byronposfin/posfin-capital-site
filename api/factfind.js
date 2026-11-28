@@ -33,7 +33,7 @@ import { propertyExtras, schedulePropertyEnrichment } from "../lib/property-enri
 export const maxDuration = 60;
 
 export const VERSION = "uk-v005-land-v12";
-export const CONSENT_VERSION = "uk-consent-v2-2026-11-21"; // bump whenever the consent wording on /fact-find changes
+export const CONSENT_VERSION = "uk-consent-v3-2026-11-28"; // bump whenever the consent wording on /fact-find changes
 const BACKENDS = {
   leads:    { prefix: "web_lead_", ref: "POSFIN-WEB-",  test: false, meta: true, testRef: "TEST-WEB-" },
   preview:  { prefix: "ff_test_",  ref: "POSFIN-TEST-", test: true },
