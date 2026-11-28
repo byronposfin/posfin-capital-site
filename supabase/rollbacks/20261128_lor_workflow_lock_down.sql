@@ -67,6 +67,8 @@ $$;
 delete from pipeline.lor_versions where status in ('approved', 'released');
 drop index if exists pipeline.lor_versions_lead_hash;
 drop index if exists pipeline.lor_versions_path;
+drop index if exists pipeline.lor_versions_path_draft;
+drop index if exists pipeline.lor_versions_path_built;
 alter table pipeline.lor_versions
   add constraint lor_versions_lead_hash unique (lead_id, input_hash);
 alter table pipeline.lor_versions

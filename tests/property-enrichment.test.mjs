@@ -160,6 +160,97 @@ test('borrower surfaces do not receive the report, and release names only Byron,
   assert.equal(status, 401);
 });
 
+test('a claimed row is built instead of treated as already running', async () => {
+  const leadId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  const calls = [];
+  const fetcher = async (url, options = {}) => {
+    const body = options.body || '';
+    calls.push({ url: String(url), method: options.method || 'GET', body });
+    if (String(url).includes('claim_property_enrichment')) {
+      return { ok: true, text: async () => JSON.stringify([{ id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', lead_id: leadId }]) };
+    }
+    if (String(url).includes('/web_leads')) {
+      return { ok: true, text: async () => JSON.stringify([{ id: leadId, reference: 'TEST-WEB-CLAIM1', is_test: true, security_address: '20 Folgate Street', security_postcode: 'E1 6BX', answers: {} }]) };
+    }
+    if (String(url).includes('/property_enrichment') && (options.method || 'GET') === 'GET') {
+      return { ok: true, text: async () => JSON.stringify([{ id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', lead_id: leadId, address_key: 'E16BX|20 FOLGATE STREET', status: 'running', updated_at: new Date().toISOString(), subject: {} }]) };
+    }
+    return { ok: true, text: async () => '{}' };
+  };
+  await drainPropertyEnrichment({
+    env: { FF_SUPABASE_URL: 'https://example.supabase.co', FF_ALERT_SERVICE_KEY: 'service-key' },
+    fetcher,
+    limit: 1,
+  });
+  assert.ok(calls.some((call) => call.method === 'POST' && call.url.includes('/property_enrichment') && call.body.includes('"status":"running"')));
+});
+
+test('release signs the current approved file and renews without a second row', async () => {
+  const approved = {
+    id: '11111111-1111-1111-1111-111111111111',
+    lead_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    case_key: 'web:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    version_no: 2,
+    storage_bucket: 'lor-reports',
+    storage_path: 'lead/v2-current.pdf',
+    status: 'approved',
+  };
+  const older = { ...approved, id: '22222222-2222-2222-2222-222222222222', version_no: 1, storage_path: 'lead/v1-old.pdf', status: 'draft' };
+  const env = { FF_SUPABASE_URL: 'https://example.supabase.co', FF_ALERT_SERVICE_KEY: 'service-key' };
+  const refused = await releaseLorVersion({
+    versionId: older.id,
+    callWith: 'Chris',
+    env,
+    fetcher: async (url) => {
+      if (String(url).includes(`id=eq.${older.id}`)) return { ok: true, text: async () => JSON.stringify([older]) };
+      if (String(url).includes('case_key=eq.')) return { ok: true, text: async () => JSON.stringify([approved, older]) };
+      return { ok: false, text: async () => '' };
+    },
+  });
+  assert.equal(refused.error, 'version');
+  const signed = [];
+  const released = { ...approved, id: '33333333-3333-3333-3333-333333333333', version_no: 3, status: 'released' };
+  let appended = 0;
+  const first = await releaseLorVersion({
+    versionId: approved.id,
+    callWith: 'Chris',
+    releasedBy: 'staff',
+    env,
+    fetcher: async (url, options = {}) => {
+      const target = String(url);
+      if (target.includes(`id=eq.${approved.id}`)) return { ok: true, text: async () => JSON.stringify([approved]) };
+      if (target.includes('case_key=eq.')) return { ok: true, text: async () => JSON.stringify([approved, older]) };
+      if (target.includes('append_lor_status')) {
+        appended += 1;
+        return { ok: true, text: async () => JSON.stringify(released.id) };
+      }
+      if (target.includes('/object/sign/')) {
+        signed.push(target);
+        return { ok: true, text: async () => JSON.stringify({ signedURL: '/object/sign/lead/v2-current.pdf?token=1' }) };
+      }
+      return { ok: false, text: async () => '' };
+    },
+  });
+  assert.equal(first.ok, true);
+  assert.equal(appended, 1);
+  assert.match(signed[0], /v2-current\.pdf/);
+  const second = await releaseLorVersion({
+    versionId: approved.id,
+    callWith: 'Chris',
+    env,
+    fetcher: async (url) => {
+      const target = String(url);
+      if (target.includes(`id=eq.${approved.id}`)) return { ok: true, text: async () => JSON.stringify([approved]) };
+      if (target.includes('case_key=eq.')) return { ok: true, text: async () => JSON.stringify([released, approved]) };
+      if (target.includes('append_lor_status')) return { ok: false, text: async () => '' };
+      if (target.includes('/object/sign/')) return { ok: true, text: async () => JSON.stringify({ signedURL: '/object/sign/lead/v2-current.pdf?token=2' }) };
+      return { ok: false, text: async () => '' };
+    },
+  });
+  assert.equal(second.ok, true);
+  assert.equal(second.version_no, 3);
+});
+
 test('the queue claim is one database call, not a filter the worker can miss', async () => {
   const calls = [];
   const fetcher = async (url, options = {}) => {

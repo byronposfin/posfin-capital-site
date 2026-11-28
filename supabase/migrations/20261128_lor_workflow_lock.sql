@@ -19,7 +19,10 @@ update pipeline.lor_versions
 set case_key = 'web:' || lead_id::text,
     source_table = 'pipeline.web_leads',
     source_id = lead_id::text,
-    status = coalesce(status, 'draft')
+    status = case
+      when pdf_sha256 is not null or coalesce(storage_path, '') not like 'pre-lor/%' then 'built'
+      else coalesce(status, 'draft')
+    end
 where case_key is null and lead_id is not null;
 
 alter table pipeline.lor_versions alter column status set default 'draft';
@@ -37,10 +40,13 @@ alter table pipeline.lor_versions drop constraint if exists lor_versions_lead_ha
 alter table pipeline.lor_versions drop constraint if exists lor_versions_path;
 create unique index if not exists lor_versions_lead_hash
   on pipeline.lor_versions (lead_id, input_hash)
-  where status in ('draft', 'built');
-create unique index if not exists lor_versions_path
+  where status = 'built';
+create unique index if not exists lor_versions_path_draft
   on pipeline.lor_versions (storage_path)
-  where status in ('draft', 'built');
+  where status = 'draft';
+create unique index if not exists lor_versions_path_built
+  on pipeline.lor_versions (storage_path)
+  where status = 'built';
 
 create or replace function pipeline.lor_actor(p_name text)
 returns text
