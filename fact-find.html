@@ -86,6 +86,68 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500
 .unit-toggle button[aria-pressed=true]{background:var(--navy-900);color:#fff}
 html,body{overflow-x:clip}
 .fund-card{margin:24px 0;background:#fff;border:1px solid #cce4e2;border-top:4px solid #008f8a;padding:22px;border-radius:10px}.eyebrow{font-size:11px;letter-spacing:.15em;font-weight:800;color:#008f8a}.cash-highlight{background:#eef8f6;padding:18px;margin:16px 0;border-radius:8px}.cash-highlight strong{display:block;font-size:36px;color:#008f8a}.fund-row{display:flex;justify-content:space-between;gap:18px;padding:11px 0;border-bottom:1px solid #e8e7e2}.fund-row strong{white-space:nowrap}.fund-emphasis{font-weight:700;color:#80601b}.fund-total{background:#1c184f;color:#fff;padding:16px;margin:12px -8px}.fund-note{font-size:13px;line-height:1.6;color:#626071}.fund-support,.fund-pending{padding:16px;background:#fff5dc;border-radius:8px;font-size:14px}.fund-pending ul{padding-left:20px}@media(max-width:480px){.fund-card{padding:14px}.fund-row{font-size:14px}.cash-highlight strong{font-size:30px}}
+.fr-block{margin-top:22px}
+.fr-card{position:relative;overflow:hidden;background:#fff;border:1px solid rgba(15,184,201,.5);border-radius:22px;box-shadow:0 28px 54px -34px rgba(10,115,131,.65)}
+.fr-card::before{content:"";display:block;height:6px;background:linear-gradient(90deg,#086272,#0FB8C9 42%,#2FD6EE 72%,#d8fbff)}
+.fr-choice{background:linear-gradient(145deg,#042e36 0%,#0A7383 62%,#0e8f9c 100%);color:#fff;padding:20px 20px 18px}
+.fr-choice .l{color:#d7fbff}
+.fr-body{padding:8px 20px 20px}
+.fr-rule{margin:16px 0 12px;padding:12px 14px;border-radius:14px;border-left:4px solid #2FD6EE;background:#F2FBFC;font-weight:700;color:var(--navy-900)}
+.fr-eligibility{margin:8px 0 14px;font:600 18px/1.35 var(--serif);color:#086272}
+.fr-unavailable{margin:8px 0 12px;font-weight:700;color:var(--navy-900)}
+.fr-slider-card{background:#F4FBFB;border:1px solid rgba(15,184,201,.35);border-radius:16px;padding:14px 14px 10px}
+.fr-block output{display:block;font:700 32px/1.1 var(--serif);color:#0A7383;margin:0 0 6px}
+.fr-slider{width:100%;height:34px;margin:4px 0 0;accent-color:#0FB8C9;cursor:pointer}
+.fr-max{margin:4px 0 0;font:700 13px/1.3 var(--sans);letter-spacing:.02em;color:#086272}
+.fr-results{margin:16px 0;padding:14px;border-radius:18px;background:linear-gradient(155deg,#042e36 0%,#0A7383 58%,#128fa0 100%);border:1px solid rgba(47,214,238,.45)}
+.fr-results:empty{display:none;margin:0;padding:0;border:0;background:none}
+.fr-figures{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fr-figure{background:rgba(255,255,255,.12);color:#fff;border-radius:14px;padding:12px 14px}
+.fr-figure span{display:block;font:700 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.fr-figure strong{display:block;margin-top:4px;font:700 26px/1.05 var(--serif)}
+.fr-figure-net,.fr-figure-gross{background:#fff;color:#071427;box-shadow:0 10px 24px -18px rgba(0,0,0,.5)}
+.fr-figure-net span,.fr-figure-gross span{color:#0A7383}
+.fr-figure-net strong,.fr-figure-gross strong{font-size:34px;color:#0A7383}
+.fr-figure-redemptions{grid-column:1/-1}
+.fr-figure-redemptions strong{font-size:22px}
+.fr-info{color:var(--navy-900);font-weight:600}
+.fr-declare{margin-top:8px}
+.fr-note{margin-top:14px;padding:10px 12px;border-radius:12px;background:#F7F4EA;color:#4A3300;font-size:13px;line-height:1.45}
+.fr-staff{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);display:grid;gap:14px}
+.fr-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,24,32,.72)}
+.fr-modal[hidden]{display:none !important}
+.fr-dialog{position:relative;overflow:hidden;background:#fff;color:var(--ink);max-width:520px;width:100%;border-radius:24px;padding:28px 26px 24px;border:1px solid rgba(15,184,201,.45);box-shadow:0 34px 70px -36px rgba(4,46,54,.8)}
+.fr-dialog::before{content:"";display:block;height:7px;margin:-28px -26px 18px;background:linear-gradient(90deg,#086272,#0FB8C9 46%,#2FD6EE 74%,#e7fdff)}
+.fr-dialog h2{font:600 30px/1.15 var(--serif);letter-spacing:-.02em;margin:0 0 10px}
+.fr-dialog p{margin:0 0 18px;font-size:16.5px;line-height:1.5}
+.fr-dialog .fr-cta{display:flex;width:100%;min-height:54px;border:0;border-radius:999px;background:#0A7383;color:#fff;font:800 16px/1 var(--sans);letter-spacing:.04em;box-shadow:0 14px 28px -16px rgba(10,115,131,.9);cursor:pointer}
+.fr-dialog .fr-cta:hover{background:#086272}
+.fr-dialog-teal{background:linear-gradient(165deg,#05343c 0%,#0A7383 55%,#0c93a3 100%);color:#fff;border-color:#086272}
+.fr-dialog-teal::before{background:linear-gradient(90deg,#fff,#2FD6EE 40%,#fff)}
+.fr-dialog-teal h2,.fr-dialog-teal p{color:#fff}
+.fr-dialog-teal .fr-cta{background:#2FD6EE;color:#042e36}
+.fr-dialog-teal .fr-cta:hover{background:#7af0ff}
+.fr-dialog button:focus-visible{outline:3px solid var(--navy-900);outline-offset:3px}
+.fr-dialog-teal button:focus-visible{outline-color:#fff}
+@keyframes fr-rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes fr-pop{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fr-fade{from{opacity:0}to{opacity:1}}
+.fr-block:not(.hide) .fr-card{animation:fr-rise .48s cubic-bezier(.2,.7,.2,1)}
+#frontRunnerYes:not(.hide){animation:fr-rise .4s cubic-bezier(.2,.7,.2,1)}
+.fr-modal:not([hidden]){animation:fr-fade .22s ease}
+.fr-modal:not([hidden]) .fr-dialog{animation:fr-pop .4s cubic-bezier(.2,.7,.2,1)}
+@media(max-width:640px){
+  .fr-figures{grid-template-columns:1fr}
+  .fr-figure-redemptions{grid-column:auto}
+  .fr-figure-net strong,.fr-figure-gross strong{font-size:30px}
+  .fr-choice,.fr-body{padding-left:16px;padding-right:16px}
+  .fr-dialog{padding:22px 18px 18px}
+  .fr-dialog::before{margin:-22px -18px 16px}
+  .fr-dialog h2{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){
+  .fr-block:not(.hide) .fr-card,#frontRunnerYes:not(.hide),.fr-modal:not([hidden]),.fr-modal:not([hidden]) .fr-dialog{animation:none}
+}
 </style>
 <script>
 (function(){
@@ -142,7 +204,7 @@ html,body{overflow-x:clip}
   <p class="risk">Your home may be repossessed if you do not keep up repayments on a mortgage or any other debt secured on it. Posfin Capital Limited is an authorised credit broker and not a lender. An enquiry is not an application or an offer of finance.</p>
 </main>
 <script type="importmap">
-{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261128-checklist","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-checklist","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-checklist","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261128-checklist"}}
+{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261128-checklist","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-checklist","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-checklist","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261128-frontrunner","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261128-frontrunner2","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261128-frontrunner"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261128-checklist"></script>
+<script type="module" src="/fact-find.js?v=20261128-frontrunner2"></script>
 </body></html>
