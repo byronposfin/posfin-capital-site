@@ -436,6 +436,12 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.equal(without.withFrontRunner.frontRunner, 65000);
   assert.equal(without.withFrontRunner.raised, 220854);
   assert.equal(answers.loan_amount, 200000);
+  assert.equal(loanScenarios(answers, null).withFrontRunner.raised, null);
+  assert.equal(loanScenarios(answers, undefined).withFrontRunner.raised, null);
+  assert.equal(loanScenarios({ ...answers, front_runner_gross: null }, null).withFrontRunner.raised, null);
+  const pending = renderLoanScenarios(answers, null);
+  assert.match(pending, /To confirm/);
+  assert.doesNotMatch(pending, /£137,000|£181,146/);
   const html = renderScorecard(answers, { scenarios: renderLoanScenarios(answers, gross) });
   assert.match(html, /<span>Amount you requested<\/span><strong>£200,000<\/strong>/);
   assert.match(html, /Main loan only \(no Front Runner\)/);
