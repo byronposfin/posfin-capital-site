@@ -150,9 +150,9 @@ html,body{overflow-x:clip}
 .fr-caveat{font-size:14.5px;line-height:1.45}
 .fr-dialog-teal .fr-caveat{color:#f3feff}
 .fr-staff{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);display:grid;gap:14px}
-.fr-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,24,32,.72)}
+.fr-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:20px;background:rgba(4,24,32,.72);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .fr-modal[hidden]{display:none !important}
-.fr-dialog{position:relative;overflow:hidden;background:#fff;color:var(--ink);max-width:520px;width:100%;border-radius:24px;padding:28px 26px 24px;border:1px solid rgba(15,184,201,.45);box-shadow:0 34px 70px -36px rgba(4,46,54,.8)}
+.fr-dialog{position:relative;overflow:hidden;background:#fff;color:var(--ink);max-width:520px;width:100%;margin:auto;border-radius:24px;padding:28px 26px 24px;border:1px solid rgba(15,184,201,.45);box-shadow:0 34px 70px -36px rgba(4,46,54,.8)}
 .fr-dialog::before{content:"";display:block;height:7px;margin:-28px -26px 18px;background:linear-gradient(90deg,#086272,#0FB8C9 46%,#2FD6EE 74%,#e7fdff)}
 .fr-dialog h2{font:600 30px/1.15 var(--serif);letter-spacing:-.02em;margin:0 0 10px}
 .fr-speed{display:inline-block;margin:0 0 14px;padding:8px 14px;border-radius:999px;background:#E6F7F9;color:#086272;font:800 18px/1.2 var(--sans);letter-spacing:.01em}
@@ -243,5 +243,5 @@ html,body{overflow-x:clip}
 <script type="importmap">
 {"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-breakdown","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-checklist","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-checklist","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-frcharge","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-calc","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261129-calc"></script>
+<script type="module" src="/fact-find.js?v=20261129-modalscroll"></script>
 </body></html>
