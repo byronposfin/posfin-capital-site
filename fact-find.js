@@ -7,7 +7,7 @@ import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-prope
 import { FINDER_MARKUP, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-frsplit";
 import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-chargestatus";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
-import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
+import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-farmfollow";
 import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, boostBreakdown, boostQuestionLine, contingencyQuestionLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, mainLoanPaysLine, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-frseq";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
@@ -720,8 +720,7 @@ function show(i, opts){ step=Math.max(0,Math.min(4,Number.isFinite(i)?i:0)); doc
   $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; syncBranches(); updateFinancialReview(); syncFrontRunner();
   if(opts&&opts.fromPop) return;
   const marked=history.state&&Number.isInteger(history.state.ffStep)?history.state.ffStep:null;
-  if(marked===step) return;
-  history[marked==null?"replaceState":"pushState"]({ffStep:step}, "", location.href);
+  for(const op of stepHistoryOps(marked, step)) history[op.method==="replace"?"replaceState":"pushState"]({ffStep:op.step}, "", location.href);
 }
 function goBack(){ clearErr(); if(step<=0) return; if(history.state&&history.state.ffStep===step) history.back(); else show(step-1); }
 window.addEventListener("popstate", (event)=>{
