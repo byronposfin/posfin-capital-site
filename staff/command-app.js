@@ -27,6 +27,10 @@
     usage: null,
     usageError: "",
     usageRequest: null,
+    grok: null,
+    grokError: "",
+    grokRequest: null,
+    grokTimer: 0,
     saveNote: "",
     noteTimer: 0,
     noteMeetingId: "",
@@ -39,6 +43,9 @@
     taskUrgency: "",
     taskQ: "",
     timer: 0,
+    race: null,
+    raceTimer: 0,
+    raceSeq: 0,
   };
 
   function money(value) {
@@ -233,12 +240,18 @@
     return CASE_FILE.test(caseId) ? `/staff/cases/${encodeURIComponent(caseId)}` : "";
   }
 
+  function raceButton(id) {
+    const caseId = String(id || "");
+    if (!caseId) return "";
+    return `<button type="button" class="race-open" data-race-card="${esc(caseId)}">Current Race Card</button>`;
+  }
+
   function pipelineDetail(item) {
     const href = caseFileHref(item.id);
     const file = href
       ? `<p><a href="${esc(href)}">Open the case file</a></p>`
       : `<p class="meta">No staff case file for this row.</p>`;
-    return `<p><button type="button" class="back" data-pipeline-back>All cases</button></p><article class="card" data-case-detail="${esc(item.id)}"><h2>${esc(item.id)} ${esc(item.name || "")}</h2><ul class="lines"><li><strong>Stage</strong> ${esc(item.stage || "—")}${item.lane ? ` · ${esc(item.lane)}` : ""}</li><li><strong>Urgency</strong> ${urgentCell(item.urgent)}</li><li><strong>Seat</strong> ${esc(labelSeat(item.assigned_seat || (item.assigned_seats || []).join("+")))}</li><li><strong>Next action</strong> ${esc(item.next_action || "—")}</li><li><strong>Owner</strong> ${esc(item.owner || item.next_action_owner || "—")}</li><li><strong>Last message</strong> ${esc(item.last_message_date || "—")} ${dayCount(item.days_since_last_message)}</li><li><strong>Loan</strong> ${esc(item.loan || "—")}</li><li><strong>Fee</strong> ${esc(item.fee || "—")}</li></ul>${file}</article>`;
+    return `<p><button type="button" class="back" data-pipeline-back>All cases</button></p><article class="card" data-case-detail="${esc(item.id)}"><h2>${esc(item.id)} ${esc(item.name || "")}</h2>${raceButton(item.id)}<ul class="lines"><li><strong>Stage</strong> ${esc(item.stage || "—")}${item.lane ? ` · ${esc(item.lane)}` : ""}</li><li><strong>Urgency</strong> ${urgentCell(item.urgent)}</li><li><strong>Seat</strong> ${esc(labelSeat(item.assigned_seat || (item.assigned_seats || []).join("+")))}</li><li><strong>Next action</strong> ${esc(item.next_action || "—")}</li><li><strong>Owner</strong> ${esc(item.owner || item.next_action_owner || "—")}</li><li><strong>Last message</strong> ${esc(item.last_message_date || "—")} ${dayCount(item.days_since_last_message)}</li><li><strong>Loan</strong> ${esc(item.loan || "—")}</li><li><strong>Fee</strong> ${esc(item.fee || "—")}</li></ul>${file}</article>`;
   }
 
   function pipeline(data) {
@@ -273,7 +286,7 @@
       ? `<p class="meta">${esc(labelSeat(state.mode))}'s live WhatsApp deals, including deals shared with the other processing seat. Choose All open to see the whole register.</p>`
       : "";
     return `${ruleNote}<div class="row" role="group" aria-label="Pipeline view">${pills}</div>${seatNote}<div class="filters"><label for="case-search">Search cases</label><input id="case-search" type="search" value="${esc(state.q)}" placeholder="Case, owner, product or next action"><div class="row"><div><label for="stage">Stage</label><select id="stage">${stageOptions}</select></div><div><label for="lender">Lender</label><select id="lender">${lenderOptions}</select></div></div></div><p class="meta">${visible.length} shown</p>${table([
-      ["Case", (row) => `${row.id ? `<a href="#pipeline/${encodeURIComponent(row.id)}">Open ${esc(row.id)}</a>` : ""} ${esc(row.name)}${row.private && data.seat === "byron" ? ' <span class="pill private">Private</span>' : ""}${row.whatsapp_assigned ? ' <span class="pill live">WhatsApp</span>' : ""}${row.needs_byron ? ' <span class="pill">Byron review</span>' : ""}`],
+      ["Case", (row) => `${row.id ? `<a href="#pipeline/${encodeURIComponent(row.id)}">Open ${esc(row.id)}</a>` : ""} ${esc(row.name)}${row.private && data.seat === "byron" ? ' <span class="pill private">Private</span>' : ""}${row.whatsapp_assigned ? ' <span class="pill live">WhatsApp</span>' : ""}${row.needs_byron ? ' <span class="pill">Byron review</span>' : ""}<br>${raceButton(row.id)}`],
       ["Lane / stage", (row) => `${esc(row.lane || "—")}<br><span>${esc(row.stage || "—")}</span>`],
       ["Urgency", (row) => urgentCell(row.urgent)],
       ["Assigned", (row) => esc(labelSeat(row.assigned_seat || (row.assigned_seats || []).join("+")))],
@@ -752,6 +765,105 @@
     return usageHtml(state.usage);
   }
 
+  function countdownText(iso, now) {
+    const target = Date.parse(iso || "");
+    if (!Number.isFinite(target)) return "";
+    const left = target - now;
+    if (left <= 0) return "The weekly limit has reset.";
+    const total = Math.floor(left / 1000);
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const unit = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const parts = [];
+    if (days) parts.push(unit(days, "day"));
+    parts.push(unit(hours, "hour"), unit(minutes, "minute"), unit(seconds, "second"));
+    return parts.join(", ");
+  }
+
+  function tickGrokCountdown() {
+    const node = document.getElementById("grok-countdown");
+    if (!node) return;
+    const next = countdownText(node.dataset.resetsAt, Date.now());
+    if (next) node.textContent = next;
+  }
+
+  function grokMeter(used) {
+    const value = Math.max(0, Math.min(100, Number(used) || 0));
+    return `<svg class="grok-meter" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Weekly usage limit ${esc(value)} percent used"><rect width="100" height="8" fill="#e6f7fb"></rect><rect width="${value}" height="8" fill="#00B4D8"></rect></svg>`;
+  }
+
+  function grokChart(view) {
+    const days = (view && view.days) || [];
+    if (!days.length) return `<p class="empty">No share trend is in this snapshot.</p>`;
+    const width = 420;
+    const height = 188;
+    const left = 8;
+    const right = 8;
+    const top = 22;
+    const plotBottom = 118;
+    const plotH = plotBottom - top;
+    const peak = Math.max(10, ...days.map((day) => Number(day.percent) || 0));
+    const axis = Math.ceil(peak / 10) * 10;
+    const group = (width - left - right) / days.length;
+    const barW = Math.min(36, group - 16);
+    let cols = "";
+    days.forEach((day, index) => {
+      const value = Math.max(0, Number(day.percent) || 0);
+      const barH = axis > 0 ? (value / axis) * plotH : 0;
+      const drawn = value > 0 ? Math.max(barH, 2) : 0;
+      const x = left + index * group + (group - barW) / 2;
+      const y = plotBottom - drawn;
+      const fill = day.so_far ? "#00B4D8" : "#0B1F3A";
+      const spoken = day.so_far ? `${day.percent_label} so far` : day.percent_label;
+      cols += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${drawn.toFixed(1)}" fill="${fill}"><title>${esc(day.label)} ${esc(spoken)}</title></rect>`;
+      cols += `<text x="${(x + barW / 2).toFixed(1)}" y="${Math.max(14, y - 6).toFixed(1)}" text-anchor="middle" fill="#142033" font-size="12" font-weight="700">${esc(day.percent_label)}</text>`;
+      cols += `<text x="${(x + barW / 2).toFixed(1)}" y="140" text-anchor="middle" fill="#142033" font-size="12">${esc(day.weekday || "")}</text>`;
+      cols += `<text x="${(x + barW / 2).toFixed(1)}" y="156" text-anchor="middle" fill="#5c6b7a" font-size="11">${esc(day.date_label || "")}</text>`;
+      if (day.so_far) cols += `<text x="${(x + barW / 2).toFixed(1)}" y="174" text-anchor="middle" fill="#007a94" font-size="11">so far</text>`;
+    });
+    const summary = days.map((day) => `${day.label} ${day.so_far ? `${day.percent_label} so far` : day.percent_label}`).join(", ");
+    return `<div class="grok-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(`${view.trend_label}. ${summary}`)}">${cols}</svg></div>`;
+  }
+
+  function grokHtml(view) {
+    const countdown = countdownText(view.resets_at, Date.now());
+    return `<header class="usage-head"><h2>Grok Bot usage</h2><p>Last updated ${esc(view.updated_label)}</p></header><div class="grok-top"><article class="card"><p class="meta">Plan</p><b>${esc(view.plan_name)}</b></article><article class="card"><h2>Weekly usage limit</h2><p class="grok-figure">${esc(view.used_label)} used</p>${grokMeter(view.used_percent)}<p>Remaining <strong>${esc(view.remaining_label)}</strong></p><p><strong>Resets ${esc(view.resets_label)}</strong></p><p class="grok-count" id="grok-countdown" role="timer" data-resets-at="${esc(view.resets_at)}">${esc(countdown)}</p></article><article class="card"><h2>On-demand</h2><p><span class="pill">${esc(view.on_demand_label)}</span></p></article></div><section><h2>${esc(view.trend_label)}</h2>${grokChart(view)}</section>`;
+  }
+
+  function grokView() {
+    if (document.body.dataset.admin !== "1") return `<article class="note">Grok Bot usage is limited to the admin seat.</article>`;
+    if (state.grokError) return `<article class="note">${esc(state.grokError)}</article>`;
+    if (!state.grok) return `<p>Loading Grok Bot usage…</p>`;
+    return grokHtml(state.grok);
+  }
+
+  function ensureGrok() {
+    if (document.body.dataset.admin !== "1") return null;
+    if (state.grok || state.grokRequest) return state.grokRequest;
+    state.grokRequest = (async () => {
+      const response = await fetch(`${DATA}?action=grok-usage`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        state.grokError = "Your sign-in has expired.";
+        state.grok = null;
+      } else if (response.status === 403) {
+        state.grokError = body.error || "Grok Bot usage is limited to the admin seat.";
+        state.grok = null;
+      } else if (!response.ok) {
+        state.grokError = body.error || "Grok Bot usage could not be loaded.";
+        state.grok = null;
+      } else {
+        state.grokError = "";
+        state.grok = body;
+      }
+      state.grokRequest = null;
+      if (state.tab === "grok") paint();
+    })();
+    return state.grokRequest;
+  }
+
   function ensureUsage() {
     if (state.usage || state.usageRequest) return state.usageRequest;
     state.usageRequest = (async () => {
@@ -773,7 +885,7 @@
     return state.usageRequest;
   }
 
-  const VIEWS = { overview, hub, pipeline, tasks, lenders, finance, files, meetings: meetingsView, usage: usageView };
+  const VIEWS = { overview, hub, pipeline, tasks, lenders, finance, files, meetings: meetingsView, usage: usageView, grok: grokView };
 
   function keepFocus(paint) {
     const active = document.activeElement;
@@ -791,7 +903,9 @@
     const nextMeeting = id === "meetings" ? (meetingId || "") : "";
     if (state.noteTimer && (id !== "meetings" || nextMeeting !== state.meetingId)) flushNoteSave();
     if (id === "finance" && document.body.dataset.finance !== "1") id = "overview";
+    if (id === "grok" && document.body.dataset.admin !== "1") id = "overview";
     if (!VIEWS[id]) id = "overview";
+    if (id !== "pipeline") closeRace();
     state.tab = id;
     state.meetingId = id === "meetings" ? (meetingId || "") : "";
     state.caseId = id === "pipeline" ? (meetingId || "") : "";
@@ -811,9 +925,32 @@
     if (panel && tab) panel.setAttribute("aria-labelledby", tab.id);
     if (state.timer) clearInterval(state.timer);
     state.timer = 0;
+    if (state.grokTimer) clearInterval(state.grokTimer);
+    state.grokTimer = 0;
     if (id === "hub") state.timer = setInterval(refreshThread, 12000);
     if (id === "meetings") ensureMeetings();
     if (id === "usage") ensureUsage();
+    if (id === "grok") {
+      ensureGrok();
+      tickGrokCountdown();
+      state.grokTimer = setInterval(tickGrokCountdown, 1000);
+    }
+  }
+
+  function closeRace() {
+    state.race = null;
+    state.raceSeq += 1;
+    if (state.raceTimer) clearInterval(state.raceTimer);
+    state.raceTimer = 0;
+  }
+
+  function raceDrawer() {
+    if (!state.race) return "";
+    const race = state.race;
+    const body = race.loading
+      ? `<p class="meta">Loading the current race card…</p>`
+      : (race.error ? `<article class="note">${esc(race.error)}</article>` : race.html);
+    return `<div class="race-backdrop" data-race-close></div><section class="race-drawer" role="dialog" aria-modal="true" aria-label="Current Race Card"><div class="race-drawer-top"><p class="race-kicker">Actual offers only</p><button type="button" class="race-close" data-race-close>Close</button></div><div id="race-body">${body}</div></section>`;
   }
 
   function paint() {
@@ -821,20 +958,27 @@
     const panel = $("#panel");
     if (!panel) return;
     if (state.tab === "meetings") {
-      panel.innerHTML = meetingsView();
+      panel.innerHTML = meetingsView() + raceDrawer();
       const fresh = $("#fresh");
       if (fresh) fresh.textContent = "Meetings";
       return;
     }
     if (state.tab === "usage") {
-      panel.innerHTML = usageView();
+      panel.innerHTML = usageView() + raceDrawer();
       const fresh = $("#fresh");
       if (fresh) fresh.textContent = state.usage && state.usage.as_of_label ? `Snapshot as of ${state.usage.as_of_label}` : "Seat usage";
       return;
     }
+    if (state.tab === "grok") {
+      panel.innerHTML = grokView();
+      const fresh = $("#fresh");
+      if (fresh) fresh.textContent = state.grok && state.grok.updated_label ? `Last updated ${state.grok.updated_label}` : "Grok Bot usage";
+      tickGrokCountdown();
+      return;
+    }
     if (!data) return;
     const view = VIEWS[state.tab] || overview;
-    panel.innerHTML = view(data);
+    panel.innerHTML = view(data) + raceDrawer();
     const fresh = $("#fresh");
     if (fresh) fresh.textContent = `Snapshot ${when(data.overview && data.overview.generated_at || data.freshness && data.freshness.overview)} · ${data.displayName}`;
     const badge = $("#seat-badge");
@@ -869,6 +1013,10 @@
         selectTab("usage", "");
         return;
       }
+      if (state.tab === "grok") {
+        selectTab("grok", "");
+        return;
+      }
       $("#panel").innerHTML = `<article class="note">${esc(body.error || "The dashboard could not be loaded.")}</article>`;
       return;
     }
@@ -882,7 +1030,78 @@
     paint();
   }
 
+  function raceStillCurrent(seq, wanted) {
+    return Boolean(state.race)
+      && seq === state.raceSeq
+      && state.race.caseId === wanted.caseId
+      && state.race.audience === wanted.audience
+      && state.race.tab === wanted.tab;
+  }
+
+  async function refreshRace(silent) {
+    const race = state.race;
+    if (!race || document.hidden) return;
+    const seq = ++state.raceSeq;
+    const wanted = { caseId: race.caseId, audience: race.audience, tab: race.tab };
+    const params = new URLSearchParams({
+      action: "race-card",
+      case: wanted.caseId,
+      format: "fragment",
+      audience: wanted.audience,
+      tab: wanted.tab,
+    });
+    const response = await fetch(`${DATA}?${params}`, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    const html = await response.text();
+    if (!raceStillCurrent(seq, wanted)) return;
+    if (response.status === 401) {
+      state.race.error = "Your sign-in has expired.";
+      state.race.loading = false;
+      paint();
+      return;
+    }
+    if (!response.ok) {
+      let message = "The current race card could not be loaded.";
+      try { message = JSON.parse(html).error || message; } catch { /* HTML error page */ }
+      state.race.error = message;
+      state.race.loading = false;
+      state.race.html = "";
+      paint();
+      return;
+    }
+    state.race.html = html;
+    state.race.error = "";
+    state.race.loading = false;
+    const slot = document.getElementById && document.getElementById("race-body");
+    if (silent && slot) {
+      slot.innerHTML = html;
+      return;
+    }
+    paint();
+  }
+
+  function openRace(caseId, tab, audience) {
+    const id = String(caseId || "");
+    if (!id) return;
+    state.race = {
+      caseId: id,
+      tab: tab === "eligibility" ? "eligibility" : "card",
+      audience: audience === "borrower" ? "borrower" : "staff",
+      html: "",
+      error: "",
+      loading: true,
+    };
+    if (state.raceTimer) clearInterval(state.raceTimer);
+    state.raceTimer = setInterval(() => refreshRace(true), 20000);
+    paint();
+    refreshRace(false);
+  }
+
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.race) {
+      closeRace();
+      paint();
+      return;
+    }
     if (event.key !== "Enter" && event.key !== " ") return;
     const row = event.target.closest && event.target.closest("tr[data-case-id]");
     if (!row || (event.target.closest && event.target.closest("a, button, input, select, textarea"))) return;
@@ -908,6 +1127,32 @@
     if (event.target.closest && event.target.closest("[data-meetings-back]")) {
       state.saveNote = "";
       selectTab("meetings", "");
+      paint();
+      return;
+    }
+    const raceOpen = event.target.closest && event.target.closest("[data-race-card]");
+    if (raceOpen) {
+      openRace(raceOpen.dataset.raceCard || raceOpen.getAttribute("data-race-card"));
+      return;
+    }
+    const raceTab = event.target.closest && event.target.closest("[data-race-tab]");
+    if (raceTab && state.race) {
+      state.race.tab = raceTab.dataset.raceTab === "eligibility" ? "eligibility" : "card";
+      state.race.loading = true;
+      paint();
+      refreshRace(false);
+      return;
+    }
+    const raceAudience = event.target.closest && event.target.closest("[data-race-audience]");
+    if (raceAudience && state.race) {
+      state.race.audience = raceAudience.dataset.raceAudience === "borrower" ? "borrower" : "staff";
+      state.race.loading = true;
+      paint();
+      refreshRace(false);
+      return;
+    }
+    if (event.target.closest && event.target.closest("[data-race-close]")) {
+      closeRace();
       paint();
       return;
     }
