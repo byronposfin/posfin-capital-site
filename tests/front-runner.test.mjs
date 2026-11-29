@@ -10,7 +10,7 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  chosenPocket, defaultSlider, frontRunnerDiagramHtml, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, fundsNeededLine, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, pocketHeadline, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, boostYesOption, boostNoOption, storeRaisedMainLoan,
+  chosenPocket, defaultSlider, frontRunnerDiagramHtml, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, fundsNeededLine, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, pocketHeadline, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, routeComparisonHtml, cashFlowBlock, boostYesOption, boostNoOption, storeRaisedMainLoan,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { BORROWER_TITLE, buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
@@ -274,6 +274,10 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(client, /deposit held on account by your solicitor/);
   assert.match(client, /offset against the solicitor&#39;s fees and comes back to you at completion/);
   assert.match(client, /id="frPocketHeadline"/);
+  const diagram = frontRunnerDiagramHtml();
+  assert.match(diagram, /id="frPocketClose"/);
+  assert.match(diagram, /id="frPocketCloseAmount"/);
+  assert.match(diagram, /paid into your account in the next <span class="fr-days-num">3–5<\/span> days/);
   assert.match(client, /id="frHeadlineRedemptions"/);
   assert.doesNotMatch(client, /fr-days-kicker/);
   assert.equal(pocketHeadline(20000, 45000).phrase, "paid out to you in");
@@ -416,19 +420,19 @@ test('Byron\'s boost is £223,000 without contingency and £228,000 with it', ()
   const withContingency = reconcileFrontRunner({ pocket: 30000, redemptions: 45000, mainNet: 200000, frGross: 96000, legal: 2000, contingency: 5000 });
   assert.equal(withContingency.boostedMain, 228000);
   assert.equal(boostBreakdown(withContingency).equation, 'Raised main loan £228,000 = £200,000 original + £21,000 FrontRunner cost + £2,000 legal allowance + £5,000 contingency');
-  assert.equal(boostQuestionLine(200000, 18854), 'Would you like the main loan raised to cover the FrontRunner cost of £18,854? You still get your original £200,000.');
+  assert.equal(boostQuestionLine(200000, 18854), 'Would you like to raise the main loan to cover the Front Runner cost? This way, after the £18,854* Front Runner cost, you still get your original £200,000.');
   const v13Gross = Math.round(priceNhf(65000).gross);
   const received = roundedFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: v13Gross });
   assert.equal(received.total, received.net + received.completion);
   assert.notEqual(received.total, received.gross + received.completion);
-  assert.equal(mainLoanPaysLine(received.main, received.gross), `Main loan ${roundedPounds(received.main)} (${roundedPounds(received.main)} − ${roundedPounds(received.gross)} Front Runner repaid = ${roundedPounds(received.completion)}) net pays off the FrontRunner gross of ${roundedPounds(received.gross)}.`);
-  assert.equal(receiveBreakdownLine({ net: received.net, left: received.completion, main: received.main, gross: received.gross, total: received.total }), `${roundedPounds(received.net)} Front Runner paid now + ${roundedPounds(received.completion)} left from your ${roundedPounds(received.main)} main loan after it repays the Front Runner (${roundedPounds(received.gross)} gross) = ${roundedPounds(received.total)}.`);
+  assert.equal(mainLoanPaysLine(received.main, received.gross), `Main loan ${roundedPounds(received.main)} (${roundedPounds(received.main)} − ${roundedPounds(received.gross)}* Front Runner repaid = ${roundedPounds(received.completion)}) net pays off the FrontRunner gross of ${roundedPounds(received.gross)}*.`);
+  assert.equal(receiveBreakdownLine({ net: received.net, left: received.completion, main: received.main, gross: received.gross, total: received.total }), `${roundedPounds(received.net)} Front Runner paid now + ${roundedPounds(received.completion)} left from your ${roundedPounds(received.main)} main loan after it repays the Front Runner (${roundedPounds(received.gross)}* gross) = ${roundedPounds(received.total)}.`);
   const stay = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: v13Gross, legal: 2000, contingency: 0 });
   const raised = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: v13Gross, legal: 2000, contingency: 5000 });
-  assert.equal(boostYesOption({ raised: stay.boostedMain, legal: 2000, original: 200000 }), `Yes. Main loan becomes ${roundedPounds(stay.boostedMain)} (incl. £2,000 legal allowance), and you still get your full £200,000 after the Front Runner is repaid`);
-  assert.equal(boostYesOption({ raised: raised.boostedMain, legal: 2000, original: 200000, contingency: 5000 }), `Yes. Main loan becomes ${roundedPounds(raised.boostedMain)} (incl. £2,000 legal allowance and £5,000 contingency), and you still get your full £200,000 after the Front Runner is repaid`);
+  assert.equal(boostYesOption({ raised: stay.boostedMain, legal: 2000, original: 200000 }), `Main loan becomes ${roundedPounds(stay.boostedMain)}, includes legal allowance, and you still get your ${roundedPounds(200000)} after the Front Runner is repaid.`);
+  assert.equal(boostYesOption({ raised: raised.boostedMain, legal: 2000, original: 200000, contingency: 5000 }), `Main loan becomes ${roundedPounds(raised.boostedMain)}, includes legal allowance, and you still get your £200,000 after the Front Runner is repaid.`);
   assert.notEqual(stay.boostedMain, raised.boostedMain);
-  assert.equal(boostNoOption({ original: received.main, total: received.total, gross: received.gross }), `No. Main loan stays ${roundedPounds(received.main)}, and you get ${roundedPounds(received.total)} after the Front Runner (${roundedPounds(received.gross)}) is repaid`);
+  assert.equal(boostNoOption({ original: received.main, total: received.total, gross: received.gross }), `Main loan stays at ${roundedPounds(received.main)} and you get ${roundedPounds(received.total)} after the Front Runner ${roundedPounds(received.gross)}* is repaid.`);
   assert.match(frontRunnerDiagramHtml(), /id="frBoostYesLabel"/);
   assert.match(frontRunnerDiagramHtml(), /id="frBoostNoLabel"/);
   const before = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: 83854, legal: 2000, contingency: 0 });
@@ -578,21 +582,26 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.equal(fundsNeededLine("Within 2 weeks"), "Funds needed: Within 2 weeks");
   assert.match(withTiming, /class="loan-urgency">Funds needed: Within 2 weeks/);
   assert.match(withTiming, /£20,000<\/span><span class="fr-days-line">paid out to you in <span class="fr-days-num">3–5<\/span> working days/);
-  assert.match(withTiming, /Main loan £200,000 net pays off the Front Runner gross of £83,854/);
-  assert.match(withTiming, /\(£200,000 minus £83,854 Front Runner repaid = £116,146\)/);
-  assert.match(withTiming, /Main loan completion: that leaves £116,146\./);
+  assert.match(withTiming, /Main loan £200,000 net pays off the Front Runner gross of £83,854\*/);
+  assert.match(withTiming, /\(£200,000 minus £83,854\* Front Runner repaid = £116,146\)/);
+  assert.match(withTiming, /Guide only\. Final figures are confirmed in your lender(&#39;|')s offer\./);
+  assert.match(withTiming, /Now, when the main loan completes, this is what happens:/);
+  assert.match(withTiming, /Your £200,000 main loan completes\./);
+  assert.match(withTiming, /The Front Runner \(£83,854\*\) is repaid from it straight away\./);
+  assert.match(withTiming, /That leaves you with £116,146\./);
+  assert.doesNotMatch(withTiming, /Main loan completion: that leaves/);
   assert.match(withTiming, /So the total you receive is £181,146/);
-  assert.match(withTiming, /Cost: £18,854/);
-  assert.match(withTiming, /The premium of the Front Runner/);
+  assert.match(withTiming, /Cost of Front Runner: £18,854\*/);
+  assert.doesNotMatch(withTiming, /The premium of the Front Runner/);
   const mainCard = withTiming.slice(withTiming.indexOf("Main loan only"), withTiming.indexOf("With Front Runner"));
   const withCard = withTiming.slice(withTiming.indexOf("With Front Runner"));
   assert.match(mainCard, /Funds needed: Within 2 weeks/);
-  assert.doesNotMatch(mainCard, /fr-pocket-headline|The premium of the Front Runner/);
+  assert.doesNotMatch(mainCard, /fr-pocket-headline|Cost of Front Runner/);
   assert.match(withCard, /fr-pocket-headline/);
   assert.doesNotMatch(withCard, /Funds needed/);
   const withoutFrontRunner = renderLoanScenarios({ ...timed, front_runner: "No" }, gross);
   assert.match(withoutFrontRunner, /Funds needed: Within 2 weeks/);
-  assert.doesNotMatch(withoutFrontRunner, /fr-pocket-headline|The premium of the Front Runner/);
+  assert.doesNotMatch(withoutFrontRunner, /fr-pocket-headline|Cost of Front Runner/);
   const css = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
   assert.match(css, /\.loan-scenarios\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
   const twoCol = css.indexOf(".loan-scenarios{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)");
@@ -612,6 +621,10 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.match(report.text, /Front Runner: £65,000/);
   assert.match(report.text, /Redemptions: £45,000/);
   assert.match(report.text, /In your pocket: £20,000/);
+  assert.match(report.text, /Left after the Front Runner is repaid: £116,146/);
+  assert.match(report.text, /Total you receive: £181,146/);
+  assert.match(report.text, /Cost of Front Runner: £18,854\*/);
+  assert.match(report.text, /Both routes leave you with the same £200,000; the Front Runner route adds speed\./);
   assert.doesNotMatch(report.text, /Your choice|recommended|interest rate|\b90 days\b/i);
   const plain = lorSnapshot({
     lead: { answers },
@@ -711,4 +724,67 @@ test('the final page is a scorecard and hides the under-80 lease flag', () => {
   assert.equal(BORROWER_TITLE, 'Lending Options Report');
   const footer = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
   assert.match(footer, /YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT\./);
+});
+
+test('a £70,000 Front Runner gross leaves £130,000 and totals £185,000, and every surface uses that sum', () => {
+  const sums = reconcileFrontRunner({ pocket: 55000, redemptions: 0, mainNet: 200000, frGross: 70000, legal: 2000 });
+  assert.equal(sums.otherTotal, 0);
+  assert.equal(sums.left, 130000);
+  assert.equal(sums.totalReceived, 185000);
+  assert.equal(sums.cost, 15000);
+  assert.equal(sums.paidNow + (sums.mainNet - sums.frGross - sums.otherTotal), sums.totalReceived);
+  assert.equal(sums.cost, sums.frGross - sums.paidNow);
+  assert.equal(sums.raised, 217000);
+  const story = roundedFrontRunner({ pocket: 55000, redemptions: 0, mainNet: 200000, frGross: 70000 });
+  const walk = frontRunnerWalk({ pocket: 55000, redemptions: 0, mainNet: 200000, frGross: 70000 });
+  assert.equal(story.completion, sums.left);
+  assert.equal(story.total, sums.totalReceived);
+  assert.equal(story.cost, sums.cost);
+  assert.equal(walk.extra, sums.left);
+  assert.equal(walk.total, sums.totalReceived);
+  assert.equal(walk.premium, sums.cost);
+  const flow = cashFlowBlock(200000, 55000, 70000);
+  assert.match(flow, /£130,000/);
+  assert.match(flow, /£185,000/);
+  assert.match(flow, /Cost of Front Runner: £15,000\*/);
+  assert.doesNotMatch(flow, /£129,000|£184,000/);
+  assert.equal(mainLoanPaysLine(200000, 70000), 'Main loan £200,000 (£200,000 − £70,000* Front Runner repaid = £130,000) net pays off the FrontRunner gross of £70,000*.');
+  assert.match(boostNoOption({ original: 200000, total: sums.totalReceived, gross: 70000 }), /you get £185,000/);
+  const exact = priceNhf(55000).gross;
+  const nh = reconcileFrontRunner({ pocket: 55000, redemptions: 0, mainNet: 200000, frGross: exact, legal: 2000 });
+  assert.equal(exact, 70974.25);
+  assert.equal(nh.frGross, 70974);
+  assert.equal(nh.left, 129026);
+  assert.equal(nh.totalReceived, 184026);
+  assert.equal(nh.cost, 15974);
+  assert.equal(nh.raised, 217974);
+  assert.equal(nh.paidNow + (nh.mainNet - nh.frGross - nh.otherTotal), nh.totalReceived);
+  const roundedFlow = cashFlowBlock(200000, 55000, exact);
+  assert.match(roundedFlow, /Front Runner gross £70,974\.25 rounds to £70,974\*\./);
+  assert.match(roundedFlow, /£129,026/);
+  assert.match(roundedFlow, /£184,026/);
+  const deducted = reconcileFrontRunner({
+    pocket: 55000, redemptions: 0, mainNet: 200000, frGross: 70000,
+    otherDeductions: [{ label: 'Legal allowance', amount: 1000 }],
+  });
+  assert.equal(deducted.left, 129000);
+  assert.equal(deducted.totalReceived, 184000);
+  assert.equal(deducted.paidNow + (deducted.mainNet - deducted.frGross - deducted.otherTotal), deducted.totalReceived);
+  assert.match(cashFlowBlock(200000, 55000, 70000, { otherDeductions: [{ label: 'Legal allowance', amount: 1000 }] }), /Legal allowance: £1,000/);
+  const cards = routeComparisonHtml({ original: 200000, raised: nh.raised, paidNow: 55000, cost: nh.cost, legal: 2000 });
+  assert.match(cards, /Main loan only, no Front Runner/);
+  assert.match(cards, /£200,000/);
+  assert.match(cards, /Raised main loan with Front Runner/);
+  assert.match(cards, /£217,974\*/);
+  assert.match(cards, /Nets you £200,000 after the Front Runner is repaid, plus a fast payout of £55,000 in 3–5 days\./);
+  assert.match(cards, /Both routes leave you with the same £200,000; the Front Runner route adds speed\./);
+  assert.match(cards, /£217,974\* = £200,000 requested \+ £15,974\* Front Runner cost \+ £2,000 legal allowance\./);
+  assert.match(frontRunnerSectionHtml(), /id="frRouteCompare"/);
+  const scenarios = loanScenarios({
+    loan_amount: 200000, property_value: 400000, legal_buffer: '2000', contingency_buffer: '0',
+    front_runner: 'Yes', front_runner_cash_to_borrower: 55000, front_runner_redemptions: 0,
+    charge_position: 'Second charge — current mortgage stays in place', second_charges: 'No', arrears: 'No',
+    redemption_structure: 'Add on top of requested amount',
+  }, exact);
+  assert.equal(scenarios.withFrontRunner.raised, nh.raised);
 });

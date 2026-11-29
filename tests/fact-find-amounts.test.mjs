@@ -139,8 +139,8 @@ test('the Front Runner walk reconciles in whole pounds from the NH calculator', 
   assert.equal(walk.gross, gross);
   assert.equal(walk.premium, walk.gross - walk.net);
   assert.equal(walk.extra, walk.mainNet - walk.gross);
-  assert.equal(walk.total, walk.pocket + walk.extra);
-  assert.equal(walk.total, walk.mainNet - walk.redemptions - walk.premium);
+  assert.equal(walk.total, walk.net + walk.extra);
+  assert.equal(walk.total, walk.mainNet - walk.premium);
   assert.equal(walk.repaid, walk.gross);
   assert.equal(walk.pocket + (walk.raisedMain - walk.gross), walk.original);
   assert.equal(Number.isInteger(walk.gross), true);
