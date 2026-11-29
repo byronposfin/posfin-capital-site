@@ -24,7 +24,7 @@ import { drainLeadOps } from "../lib/lead-ops.js";
 import { drainSheet } from "../lib/lead-sheet.js";
 import { isVerifyRequest, SYNTHETIC } from "../lib/verify-request.js";
 import { validate } from "../lib/ff-schema.js";
-import { applyStoredQuote, formatQuotePounds, priceNhf, quoteFrontRunner } from "../lib/ff-frontrunner-pricing.js";
+import { applyStoredQuote, formatQuotePounds, quoteFrontRunner } from "../lib/ff-frontrunner-pricing.js";
 import { loanScenarios } from "../lib/ff-front-runner.js";
 import { canonicalProduct, FRONT_RUNNER_PRODUCT_NAMES } from "../lib/ff-frontrunner-staff.js";
 import { POSFIN_PHONE_DISPLAY } from "../lib/contact.js";
@@ -175,19 +175,18 @@ async function health(cfg) {
 
 export function quotePayload(answers) {
   const quoted = quoteFrontRunner(answers);
-  if (quoted && Number.isFinite(quoted.formulaGross)) {
+  if (quoted && Number.isFinite(quoted.pricedNet)) {
     return {
       ok: true,
       netLoan: formatQuotePounds(quoted.netLoan),
-      grossLoan: formatQuotePounds(quoted.grossLoan),
+      grossLoan: formatQuotePounds(quoted.pricedNet),
       redemptions: formatQuotePounds(quoted.redemptions),
-      frontRunnerGrossPounds: Math.round(quoted.formulaGross),
+      frontRunnerGrossPounds: Math.round(quoted.pricedNet),
     };
   }
   const net = loanScenarios(answers, null).withFrontRunner.frontRunner;
-  const priced = Number.isFinite(net) && net > 0 ? priceNhf(net) : null;
-  if (!priced || !Number.isFinite(priced.gross)) return { ok: false };
-  return { ok: true, frontRunnerGrossPounds: Math.round(priced.gross) };
+  if (!Number.isFinite(net) || net <= 0) return { ok: false };
+  return { ok: true, frontRunnerGrossPounds: Math.round(net) };
 }
 
 export default async function handler(req, res) {
