@@ -769,6 +769,7 @@ function syncFrontRunner(event){
   }
   const intro=shouldOpenFrontRunnerIntro({ due:offer.due, signature:offer.signature, openedSignature:frOpenedSignature, commit:!!(event&&event.type==="change") });
   if(!offer.due && frWasDue && frOpenedSignature){ try{ sessionStorage.removeItem("posfin_ff_fr_intro:"+frOpenedSignature); }catch(e){} }
+  if(intro.clearSeen && offer.signature){ try{ sessionStorage.removeItem("posfin_ff_fr_intro:"+offer.signature); }catch(e){} }
   if(intro.open) openModal("frontRunnerIntro","posfin_ff_fr_intro:"+offer.signature);
   frOpenedSignature=intro.openedSignature;
   frWasDue=offer.due;

@@ -854,4 +854,11 @@ test('Front Runner figures wait for the borrowing answers, then use one redempti
   assert.equal(typing.open, false);
   const committed = shouldOpenFrontRunnerIntro({ due: true, signature: 'changed', openedSignature: typing.openedSignature, commit: true });
   assert.equal(committed.open, true);
+  assert.equal(committed.clearSeen, true);
+  const back = shouldOpenFrontRunnerIntro({ due: true, signature: 'ready', openedSignature: committed.openedSignature, commit: true });
+  assert.equal(back.open, true);
+  assert.equal(back.clearSeen, true);
+  assert.equal(borrowerFrontRunnerCash({ pocket: null, redemptions: null, mainNet: 200000 }), null);
+  assert.equal(borrowerFrontRunnerCash({ pocket: 55000, redemptions: null, mainNet: 200000 }), null);
+  assert.equal(borrowerFrontRunnerCash({ pocket: 55000, redemptions: 15000, mainNet: null }), null);
 });
