@@ -11,7 +11,7 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-oneline";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketCap, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-redeem";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketCap, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-minrepay";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
@@ -977,9 +977,10 @@ function paintFrontRunnerWalk(picture, gross, available){
   set("frCompletionLeft", `That leaves you with ${roundedPounds(sums.left)}.`);
   set("frBalanceLine", "");
   set("frTotalLine", `Total you receive: ${roundedPounds(sums.totalReceived)}`);
-  set("frReceiveNote", receiveBreakdownLine({ net: sums.paidNow, left: sums.left, main: sums.mainNet, gross: sums.frGross, total: sums.totalReceived }));
+  const receivedNow = Number.isFinite(sums.receivedNow) ? sums.receivedNow : sums.paidNow;
+  set("frReceiveNote", receiveBreakdownLine({ net: receivedNow, left: sums.left, main: sums.mainNet, gross: sums.frGross, total: sums.totalReceived }));
   set("frPremiumLine", `Cost: ${roundedPounds(sums.cost)}`);
-  set("frCostNote", costNoteLine(sums.paidNow, sums.frGross));
+  set("frCostNote", costNoteLine(receivedNow, sums.frGross));
   set("frNetFig", roundedPounds(sums.paidNow));
   set("frGrossFig", roundedPounds(sums.frGross));
   set("frBalance", roundedPounds(sums.left));

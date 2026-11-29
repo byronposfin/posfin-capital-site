@@ -879,6 +879,36 @@ test('Front Runner figures wait for the borrowing answers, then use one redempti
   assert.match(frontRunnerOfferLine(5000, 0), /£5,000 clearing redemptions and £21,000 available/);
   assert.match(frontRunnerOfferLine(45000, 0), /£45,000 now, with £45,000 clearing redemptions/);
   assert.match(frontRunnerOfferLine(45000, 30000), /£75,000 now \(£45,000 clearing redemptions and £30,000 in your pocket\)/);
+  const minimumCash = borrowerFrontRunnerCash({ pocket: 0, redemptions: 5000, mainNet: 200000, legal: 2000 });
+  assert.equal(minimumCash.frGross, 26000);
+  assert.equal(minimumCash.cost, 5000);
+  assert.equal(minimumCash.left, 174000);
+  assert.equal(minimumCash.available, 21000);
+  assert.equal(minimumCash.totalReceived, 195000);
+  assert.equal(minimumCash.raised, 207000);
+  const minimumScorecard = renderLoanScenarios({
+    loan_amount: 200000,
+    property_value: 400000,
+    first_charge_balance: 100000,
+    first_charge_status: 'In arrears',
+    arrears: 'Yes',
+    first_charge_arrears_amount: 5000,
+    second_charges: 'No',
+    charge_position: 'Second charge — current mortgage stays in place',
+    redemption_structure: 'Add on top of requested amount',
+    legal_buffer: '2000',
+    contingency_buffer: '0',
+    front_runner: 'Yes',
+    front_runner_cash_to_borrower: 0,
+  }, null);
+  assert.match(minimumScorecard, /The Front Runner \(£26,000\*\) is repaid from it straight away/);
+  assert.match(minimumScorecard, /That leaves you with £174,000/);
+  assert.doesNotMatch(minimumScorecard, /That leaves you with £195,000/);
+  assert.match(minimumScorecard, /£21,000 available plus £174,000 left/);
+  assert.match(minimumScorecard, /Total you receive: £195,000/);
+  assert.match(minimumScorecard, /Redemptions cleared on your behalf: £5,000/);
+  assert.match(minimumScorecard, /£200,000 requested \+ £5,000 redemptions = £205,000 facility\. Raised main loan £207,000 = £205,000 facility \+ £2,000 legal allowance/);
+  assert.match(minimumScorecard, /Front Runner<\/span><strong>£26,000<\/strong>/);
   assert.equal(borrowerFrontRunnerCash({ pocket: null, redemptions: null, mainNet: 200000 }), null);
   assert.equal(borrowerFrontRunnerCash({ pocket: 55000, redemptions: null, mainNet: 200000 }), null);
   assert.equal(borrowerFrontRunnerCash({ pocket: 55000, redemptions: 15000, mainNet: null }), null);
