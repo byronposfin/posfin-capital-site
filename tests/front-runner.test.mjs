@@ -10,7 +10,7 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  defaultSlider, frontRunnerDiagramHtml, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, loanScenarios, mainLoanPaysLine, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, boostYesOption, boostNoOption, storeRaisedMainLoan,
+  chosenPocket, defaultSlider, frontRunnerDiagramHtml, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, boostYesOption, boostNoOption, storeRaisedMainLoan,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { BORROWER_TITLE, buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
@@ -157,9 +157,66 @@ test('an amount above the maximum is clamped before the gross loan is worked out
     propertyValue: 400000, firstCharge: 100000, frontRunnerNet: 150000,
     redemptions: 45000, netAsk: 200000, legalAllowance: 0, contingency: 0,
   });
-  assert.equal(picture.amount, 100000);
-  assert.equal(picture.starting, 145000);
-  assert.equal(picture.ltv, 50);
+  assert.equal(picture.amount, 55000);
+  assert.equal(picture.starting, 100000);
+  assert.equal(picture.ltv, 38.8);
+});
+
+test('a £300k first charge is not a mandatory redemption for Front Runner or a speed loan', () => {
+  const accord = {
+    loan_amount: 200000,
+    property_value: 1200000,
+    first_charge_balance: 300000,
+    first_charge_lender: 'Accord',
+    first_charge_status: 'In arrears',
+    arrears: 'Yes',
+    first_charge_arrears_amount: 5000,
+    arrears_included_in_balance: 'Balance excludes arrears',
+    second_charges: 'Yes',
+    second_charge_balance: 40000,
+    charge_position: 'First charge — replacing/clearing the current lender',
+    redemption_structure: 'Add on top of requested amount',
+    front_runner: 'Yes',
+    front_runner_amount: 0,
+    legal_buffer: '2000',
+    contingency_buffer: '0',
+    panel_solicitor_opt_in: 'Use the Posfin panel solicitor',
+  };
+  for (const charge_position of [
+    'First charge — replacing/clearing the current lender',
+    'Second charge — current mortgage stays in place',
+    'Equitable charge / speed-loan route',
+  ]) {
+    const view = illustrateFromAnswers({ ...accord, charge_position });
+    assert.equal(view.redemptions, 45000, charge_position);
+    assert.notEqual(view.redemptions, 345000);
+    assert.equal(view.picture.available, true);
+    assert.equal(view.picture.cashToBorrower, 0);
+    assert.equal(view.picture.frontRunnerTotal, 45000);
+    assert.equal(view.picture.maximum, 300000);
+  }
+  assert.equal(chosenPocket(20000, { chosen: true, floor: 0, max: 255000, fallback: 0 }), 20000);
+  assert.equal(chosenPocket(20000, { chosen: false, floor: 0, max: 255000, fallback: 0 }), 0);
+  const still = loanScenarios(accord, 60000);
+  assert.equal(still.withFrontRunner.pocket, 0);
+  assert.equal(still.withFrontRunner.redemptions, 45000);
+  assert.equal(still.withFrontRunner.frontRunner, 45000);
+  assert.equal(still.withFrontRunner.raised, 217000);
+  const moved = loanScenarios({ ...accord, front_runner_amount: 20000 }, 80000);
+  assert.equal(moved.withFrontRunner.pocket, 20000);
+  assert.equal(moved.withFrontRunner.frontRunner, 65000);
+  assert.equal(moved.withFrontRunner.raised, 200000 + (80000 - 65000) + 2000);
+  const letter = renderRequirementsLetter(accord, { scenarios: renderLoanScenarios(accord, 60000), date: '29 November 2026' });
+  assert.match(letter, /£200,000 request \+ £45,000 redemptions = £245,000 facility/);
+  assert.match(letter, /<span>In your pocket<\/span><strong>£0<\/strong>/);
+  assert.doesNotMatch(letter, /£345,000|£545,000/);
+  assert.match(letter, /To be cleared/);
+  const saved = validate(accord, false, false);
+  assert.equal(saved.clean.front_runner_redemptions, 45000);
+  assert.equal(saved.clean.front_runner_total, 45000);
+  assert.equal(saved.clean.front_runner_cash_to_borrower, 0);
+  assert.equal(saved.clean.solicitor_option, 'Panel solicitor');
+  assert.equal(saved.clean.panel_solicitor_opt_in, 'Use the Posfin panel solicitor');
 });
 
 test('client copy stays inside the compliance lines', () => {
@@ -209,8 +266,11 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(client, /Contingency \(£\)/);
   assert.match(client, /value="2000"/);
   assert.match(client, /value="5000"/);
-  assert.match(client, /Panel solicitor/);
-  assert.match(client, /Borrower(?:'|&#39;)s own solicitor/);
+  assert.match(client, /id="frSolicitorChosen"/);
+  assert.doesNotMatch(client, /id="solicitor_option"/);
+  assert.match(client, /zero costs upfront and zero processing costs/);
+  assert.match(client, /£1,560/);
+  assert.match(client, /3–5/);
   assert.doesNotMatch(client, /more historic/);
   assert.match(client, /Indicative only\. All figures and details must be confirmed by the lender\./);
   assert.match(client, /class="btn btn-teal fr-how" id="openFrontRunnerDiagram"/);

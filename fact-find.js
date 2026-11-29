@@ -10,7 +10,7 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-farmfollow";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-product";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-redeem";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
@@ -635,6 +635,7 @@ function renderFrontRunnerFigures(lines){
   }).join("");
   return `<div class="fr-split-box">${figures}</div>`;
 }
+let livePocketRange=false;
 function syncFrontRunner(){
   const block=document.getElementById("frontRunner");
   if(!block) return;
@@ -666,24 +667,31 @@ function syncFrontRunner(){
       slider.min=String(floor);
       slider.max=String(Math.max(floor, cap));
       slider.step="1000";
-      if(document.activeElement===slider) slider.dataset.pocketSet="1";
-      let current=money(slider.value);
-      const entered=Number.isFinite(current) && slider.dataset.pocketSet==="1";
-      if(!entered || current<floor || current>Number(slider.max)){
-        current=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: entered ? current : null });
-        slider.value=String(current);
-      }
+      if(document.activeElement===slider || livePocketRange) slider.dataset.pocketSet="1";
+      const current=money(slider.value);
+      const chosen=slider.dataset.pocketSet==="1" && Number.isFinite(current);
+      const high=Number(slider.max);
+      const fallback=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: chosen ? current : null });
+      slider.value=String(chosenPocket(current, { chosen, floor, max: high, fallback }));
       slider.setAttribute("aria-valuemin", String(floor));
-      slider.setAttribute("aria-valuemax", String(maximum));
+      slider.setAttribute("aria-valuemax", slider.max);
       slider.setAttribute("aria-valuenow", slider.value);
       slider.setAttribute("aria-valuetext", pounds(Number(slider.value)));
     }
+  }
+  const solicitorLine=document.getElementById("frSolicitorChosen");
+  if(solicitorLine){
+    const choice=document.getElementById("panel_solicitor_opt_in")?.value||"";
+    solicitorLine.textContent=choice?`Solicitor: ${choice}`:"";
   }
   view=illustrateFromAnswers(collect());
   const chosen=document.getElementById("frontRunnerChosen");
   if(chosen) chosen.textContent=available?pounds(view.picture.cashToBorrower):"";
   const maxEl=document.getElementById("frontRunnerMax");
-  if(maxEl) maxEl.textContent=available?`Up to ${pounds(view.picture.maximum)}`:"";
+  if(maxEl){
+    const cap=Number(document.getElementById("front_runner_amount")?.max);
+    maxEl.textContent=available && Number.isFinite(cap)?`Up to ${pounds(cap)}`:"";
+  }
   const elig=document.getElementById("frontRunnerEligibility");
   if(elig) elig.textContent=available?ELIGIBILITY_LINE:"";
   const sameQuote=available && quotedFor===walkKey(view.picture);
@@ -726,7 +734,7 @@ function paintFrontRunnerWalk(picture, gross, available){
     range.min=source.min||"0";
     range.max=source.max||range.max;
     range.step="5000";
-    if(document.activeElement!==range){
+    if(!livePocketRange && document.activeElement!==range){
       const snapped=Math.round(Number(source.value||0)/5000)*5000;
       range.value=String(Math.min(Number(range.max), Math.max(Number(range.min), snapped)));
     }
@@ -1082,4 +1090,4 @@ $("#retryBtn").addEventListener("click",async()=>{ setStatus("Checking…"); con
 /* Clear a field's error as soon as the user edits it */
 document.addEventListener("input", clearOne, true);
 document.addEventListener("change", clearOne, true);
-function clearOne(ev){ const el=ev.target; if(!el||!el.id) return; if(el.dataset&&el.dataset.dob) syncDob(el.dataset.dob); const key=el.dataset&&el.dataset.dob?el.dataset.dob:el.id; const errs=stepErrors(step); if(!errs[key]){ const e=document.getElementById("e_"+key); if(e) e.textContent=""; el.classList.remove("bad"); const hidden=document.getElementById(key); if(hidden) hidden.classList.remove("bad"); } if(!Object.keys(errs).length){ const status=$("#status"); if(status&&status.textContent.startsWith("Please check the highlighted answers")) setStatus(""); } if(["full_name","company_name","notes"].includes(el.id)&&looksLikeTestLead(collect())) namedTest=true; syncFrontRunner(); }
+function clearOne(ev){ const el=ev.target; if(!el||!el.id) return; if(el.dataset&&el.dataset.dob) syncDob(el.dataset.dob); const key=el.dataset&&el.dataset.dob?el.dataset.dob:el.id; const errs=stepErrors(step); if(!errs[key]){ const e=document.getElementById("e_"+key); if(e) e.textContent=""; el.classList.remove("bad"); const hidden=document.getElementById(key); if(hidden) hidden.classList.remove("bad"); } if(!Object.keys(errs).length){ const status=$("#status"); if(status&&status.textContent.startsWith("Please check the highlighted answers")) setStatus(""); } if(["full_name","company_name","notes"].includes(el.id)&&looksLikeTestLead(collect())) namedTest=true; livePocketRange=el.id==="frPocketSlider"; if(el.id==="front_runner_amount"||el.id==="frPocketSlider"){ const pocket=document.getElementById("front_runner_amount"); if(pocket) pocket.dataset.pocketSet="1"; } syncFrontRunner(); livePocketRange=false; }

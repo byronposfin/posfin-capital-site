@@ -23,8 +23,8 @@ test('request basis persists unchanged, unsupported lender terms are never infer
 });
 test('arrears inside/outside mortgage counted once, first mortgage replacement explicit',()=>{
  assert.equal(calculate({...base,arrears_included_in_balance:'Balance excludes arrears'}).retainedFirst,100000);
- let c=calculate({...base,charge_position:'First charge — replacing/clearing the current lender'});assert.equal(c.mandatory,140000);assert.equal(c.retainedFirst,0);
- c=calculate({...base,charge_position:'First charge — replacing/clearing the current lender',arrears_included_in_balance:'Balance excludes arrears'});assert.equal(c.mandatory,145000);
+ let c=calculate({...base,charge_position:'First charge — replacing/clearing the current lender'});assert.equal(c.mandatory,45000);assert.equal(c.retainedFirst,0);
+ c=calculate({...base,charge_position:'First charge — replacing/clearing the current lender',arrears_included_in_balance:'Balance excludes arrears'});assert.equal(c.mandatory,45000);
 });
 test('strict money: explicit zero, unknown, malformed and negative remain distinct',()=>{
  for(const v of [0,'0','£0','0.00'])assert.equal(money(v),0);
@@ -52,10 +52,10 @@ test('negative/range debt rejected, not silently converted; insufficient request
 });
 test('no arrears hides treatment, and a first-charge redemption deducted within the request shows estimated cash',()=>{
  const none={loan_amount:150000,property_value:400000,first_charge_status:'Mortgage in place',first_charge_balance:100000,arrears:'No',first_charge_arrears_amount:0,arrears_included_in_balance:'Not sure',second_charges:'No',charge_position:'First charge — replacing/clearing the current lender',redemption_structure:'Deduct within requested amount',legal_buffer:'2000',contingency_buffer:'0'};
- assert.equal(calculate(none).cash,50000);
+ assert.equal(calculate(none).cash,150000);
  const html=renderScorecard(none);
  assert.match(html,/Estimated cash available/);
- assert.match(html,/£50,000/);
+ assert.match(html,/£150,000/);
  assert.doesNotMatch(html,/Arrears treatment/);
  assert.match(html,/not a quote, eligibility decision or offer/);
  assert.doesNotMatch(html,/not a lender offer/i);
@@ -102,10 +102,10 @@ test('enforcement keeps arrears, and a balance that already includes them is not
   assert.equal(kept.arrears,'Yes');
   assert.equal(kept.first_charge_arrears_amount,5000);
   assert.equal(kept.arrears_included_in_balance,'Balance includes arrears');
-  assert.equal(calculate(kept).mandatory,140000);
+  assert.equal(calculate(kept).mandatory,45000);
   const fresh=validate({...replacing,first_charge_status,arrears_included_in_balance:undefined},false,false).clean;
   assert.equal(fresh.arrears_included_in_balance,'Balance excludes arrears');
-  assert.equal(calculate(fresh).mandatory,145000);
+  assert.equal(calculate(fresh).mandatory,45000);
  }
 });
 test('a decimal floor area is rounded instead of having the point removed',()=>{
