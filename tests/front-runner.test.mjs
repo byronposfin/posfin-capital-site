@@ -135,13 +135,13 @@ test('Byron\'s Front Runner pop-up leads with net and pocket, then the redemptio
       { label: 'mortgage arrears', amount: 5000 },
     ],
   });
-  assert.equal(withRedemptions.net, 'FrontRunner £75,000 net paid now');
+  assert.equal(withRedemptions.net, 'FrontRunner £75,000 net paid now.');
   assert.equal(withRedemptions.pocket, 'In your pocket: £30,000');
   assert.equal(withRedemptions.amount, '£30,000');
   assert.equal(withRedemptions.showRedemptions, true);
-  assert.equal(withRedemptions.clearing, '£45,000 clearing: £40,000 second charge + £5,000 mortgage arrears');
+  assert.equal(withRedemptions.clearing, '£45,000 clearing £40,000 second charge + £5,000 mortgage arrears');
   const none = frontRunnerPopupLines({ pocket: 30000, redemptions: 0, items: [] });
-  assert.equal(none.net, 'FrontRunner £30,000 net paid now');
+  assert.equal(none.net, 'FrontRunner £30,000 net paid now.');
   assert.equal(none.amount, '£30,000');
   assert.equal(none.showRedemptions, false);
   assert.equal(none.clearing, '');
@@ -334,8 +334,20 @@ test('Byron\'s boost is £223,000 without contingency and £228,000 with it', ()
   const withContingency = reconcileFrontRunner({ pocket: 30000, redemptions: 45000, mainNet: 200000, frGross: 96000, legal: 2000, contingency: 5000 });
   assert.equal(withContingency.boostedMain, 228000);
   assert.equal(boostBreakdown(withContingency).equation, 'Raised main loan £228,000 = £200,000 original + £21,000 FrontRunner cost + £2,000 legal allowance + £5,000 contingency');
-  assert.equal(boostQuestionLine(200000), 'Would you like the main loan raised to cover the FrontRunner cost? So you still get your original £200,000.');
-  assert.equal(mainLoanPaysLine(200000, 96000), 'The main loan of £200,000 net pays off the FrontRunner gross of £96,000. All done for you, nice and easy. Just in your pocket.');
+  assert.equal(boostQuestionLine(200000, 18854), 'Would you like the main loan raised to cover the FrontRunner cost of £18,854? You still get your original £200,000.');
+  assert.equal(mainLoanPaysLine(200000, 83854), 'Main loan £200,000 net pays off the FrontRunner gross of £83,854.');
+  const before = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: 83854, legal: 2000, contingency: 0 });
+  assert.equal(before.cost, 18854);
+  assert.equal(before.boostedMain, 220854);
+  assert.equal(before.original + before.cost + before.legal, 220854);
+  const after = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: 83854, legal: 2000, contingency: 5000 });
+  assert.equal(after.boostedMain, 225854);
+  assert.equal(after.original + after.cost + after.legal + after.contingency, 225854);
+  const popup = readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8');
+  assert.equal(popup.split('class="fr-compare"').length - 1, 1);
+  assert.match(popup, /fr-compare-arrow/);
+  assert.match(popup, /class="fr-optional">Optional</);
+  assert.doesNotMatch(readFileSync(new URL('../lib/ff-schema.js', import.meta.url), 'utf8'), /contingency_yes:\{t:"select"[^}]*req:1/);
   assert.equal(contingencyQuestionLine(5000), 'Do you also want the £5,000 contingency added?');
   assert.equal(MAIN_LOAN_COMPLETION_LABEL, 'Main loan completion');
   assert.equal(FRONT_RUNNER_FOLLOW_ON, 'FrontRunner is recorded as a follow-on to your main loan.');
