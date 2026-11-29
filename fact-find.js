@@ -11,7 +11,7 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-oneline";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-redeem";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-redeem";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
@@ -760,12 +760,13 @@ function syncFrontRunner(event){
   if(figures) figures.hidden=teasing || !offer.due;
   const banner=document.getElementById("frOfferBanner");
   if(banner){
-    const pocket=money(document.getElementById("front_runner_amount")?.value);
+    const pocketEl=document.getElementById("front_runner_amount");
+    const chosen=pocketEl?.dataset.pocketSet==="1";
+    const pocket=chosen?money(pocketEl.value):0;
     const pocketN=Number.isFinite(pocket)&&pocket>0?Math.round(pocket):0;
     const showBanner=offer.due && Number.isFinite(offer.redemptions);
-    const size=showBanner?offer.redemptions+pocketN:0;
     banner.hidden=!showBanner;
-    banner.textContent=showBanner?`Front Runner offer: ${pounds(size)} now (${pounds(offer.redemptions)} redemptions + ${pounds(pocketN)} in your pocket).`:"";
+    banner.textContent=showBanner?frontRunnerOfferLine(offer.redemptions, pocketN):"";
   }
   const intro=shouldOpenFrontRunnerIntro({ due:offer.due, signature:offer.signature, openedSignature:frOpenedSignature, commit:!!(event&&event.type==="change") });
   if(!offer.due && frWasDue && frOpenedSignature){ try{ sessionStorage.removeItem("posfin_ff_fr_intro:"+frOpenedSignature); }catch(e){} }
@@ -794,17 +795,15 @@ function syncFrontRunner(event){
     slider.disabled=!yes;
     if(available){
       const maximum=view.picture.maximum;
-      const floor=pocketFloor(view.redemptions);
-      const cap=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: maximum });
-      slider.min=String(floor);
-      slider.max=String(Math.max(floor, cap));
-      slider.step="1000";
+      const cap=Math.max(0, Math.floor(Number(maximum)/5000)*5000);
+      slider.min="0";
+      slider.max=String(cap);
+      slider.step="5000";
       if(document.activeElement===slider || livePocketRange) slider.dataset.pocketSet="1";
       const current=money(slider.value);
-      const chosen=slider.dataset.pocketSet==="1" && Number.isFinite(current);
-      const high=Number(slider.max);
-      const fallback=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: chosen ? current : null });
-      slider.value=String(chosenPocket(current, { chosen, floor, max: high, fallback }));
+      const picked=slider.dataset.pocketSet==="1" && Number.isFinite(current);
+      const next=picked?Math.min(cap, Math.max(0, Math.round(current/5000)*5000)):0;
+      slider.value=String(next);
       slider.setAttribute("aria-valuemin", String(floor));
       slider.setAttribute("aria-valuemax", slider.max);
       slider.setAttribute("aria-valuenow", slider.value);
@@ -904,15 +903,16 @@ function paintFrontRunnerWalk(picture, gross, available){
   const box=document.getElementById("frPocketAmount");
   const range=document.getElementById("frPocketSlider");
   if(source && range){
-    range.min=source.min||"0";
-    range.max=source.max||range.max;
+    range.min="0";
     range.step="5000";
-    if(!livePocketRange && document.activeElement!==range){
+    const cap=Math.max(0, Math.floor(Number(source.max||0)/5000)*5000);
+    range.max=String(cap);
+    if(!livePocketRange && document.activeElement!==range && document.activeElement!==box){
       const snapped=Math.round(Number(source.value||0)/5000)*5000;
-      range.value=String(Math.min(Number(range.max), Math.max(Number(range.min), snapped)));
+      range.value=String(Math.min(cap, Math.max(0, snapped)));
     }
   }
-  if(box && source && document.activeElement!==box) box.value=source.value?`£${Number(source.value).toLocaleString("en-GB")}`:"";
+  if(box && range && document.activeElement!==box) box.value=`£${Number(range.value||0).toLocaleString("en-GB")}`;
   const boostYes=document.querySelector('input[name="fr_boost"]:checked')?.value==="Yes";
   const contingencyChoice=document.querySelector('input[name="fr_add_contingency"]:checked')?.value||"";
   const addOn=boostYes && contingencyChoice==="Yes";

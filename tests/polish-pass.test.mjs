@@ -127,11 +127,12 @@ test("a £200,000 request plus £45,000 redemptions repays the simple sum", () =
   };
   const gross = Math.round(priceNhf(65000).gross);
   const letter = renderRequirementsLetter(answers, { scenarios: renderLoanScenarios(answers, gross), date: "29 November 2026" });
-  assert.match(letter, /£200,000 request \+ £45,000 redemptions = £245,000 facility/);
+  assert.match(letter, /£200,000 requested \+ £45,000 redemptions = £245,000 facility/);
   assert.match(letter, /In your pocket/);
   const quiet = renderLoanScenarios(answers, null);
   assert.match(quiet, /£247,000/);
-  assert.match(quiet, /Cost of Front Runner: £45,000/);
+  assert.match(quiet, /Redemptions cleared on your behalf: £45,000/);
+  assert.equal(quiet.split("Redemptions cleared separately").length - 1, 1);
   assert.doesNotMatch(quiet, /£137,000|£82,854|£220,854/);
   assert.doesNotMatch(letter, /£223,000|£228,000|£220,854/);
 });

@@ -10,7 +10,7 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  borrowerFrontRunnerCash, chosenPocket, defaultSlider, declaredRedemptions, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, frontRunnerWalk, fundsNeededLine, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, pocketHeadline, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, routeComparisonHtml, shouldOpenFrontRunnerIntro, cashFlowBlock, boostYesOption, boostNoOption, storeRaisedMainLoan, FRONT_RUNNER_TEASER,
+  borrowerFrontRunnerCash, chosenPocket, defaultSlider, declaredRedemptions, frontRunnerAmount, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerFloor, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, frontRunnerWalk, fundsNeededLine, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, pocketHeadline, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, routeComparisonHtml, shouldOpenFrontRunnerIntro, cashFlowBlock, boostYesOption, boostNoOption, storeRaisedMainLoan, FRONT_RUNNER_TEASER,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { BORROWER_TITLE, buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
@@ -62,9 +62,9 @@ test('slider max keeps the first charge plus the amount at or under 50% LTV', ()
   assert.equal(sliderMax(200000, 95000), 0);
   assert.equal(sliderMax(401000, 0), 200000);
   assert.equal(sliderMax(null, 0), 0);
-  assert.equal(defaultSlider(100000), 26000);
-  assert.equal(defaultSlider(26000), 26000);
-  assert.equal(defaultSlider(20000), 26000);
+  assert.equal(defaultSlider(100000), 0);
+  assert.equal(defaultSlider(26000), 0);
+  assert.equal(defaultSlider(20000), 0);
   assert.equal(pocketFloor(0), 26000);
   assert.equal(pocketFloor(45000), 0);
   assert.equal(pocketFloor(10000), 16000);
@@ -73,9 +73,9 @@ test('slider max keeps the first charge plus the amount at or under 50% LTV', ()
   assert.equal(frontRunnerFloor(10000), 26000);
   for (const amount of TYPICAL_FRONT_RUNNER_AMOUNTS) assert.equal(sliderAllows(amount, 100000), true);
   assert.equal(sliderAllows(-1000, 100000), false);
-  assert.equal(sliderAllows(0, 100000), false);
+  assert.equal(sliderAllows(0, 100000), true);
   assert.equal(sliderAllows(0, 100000, 45000), true);
-  assert.equal(sliderAllows(10000, 100000, 10000), false);
+  assert.equal(sliderAllows(10000, 100000, 10000), true);
   assert.equal(sliderAllows(16000, 100000, 10000), true);
   assert.equal(sliderAllows(100500, 100000), false);
 });
@@ -117,13 +117,13 @@ test('illustration uses the example numbers and only three client figures', () =
     propertyValue: 400000, firstCharge: 100000, frontRunnerNet: 0,
     redemptions: 0, netAsk: 200000, legalAllowance: 0, contingency: 0,
   });
-  assert.equal(noRedemptions.cashToBorrower, 26000);
+  assert.equal(noRedemptions.cashToBorrower, 0);
   assert.equal(noRedemptions.frontRunnerTotal, 26000);
   const smallClear = illustrate({
     propertyValue: 400000, firstCharge: 100000, frontRunnerNet: 0,
     redemptions: 10000, netAsk: 200000, legalAllowance: 0, contingency: 0,
   });
-  assert.equal(smallClear.cashToBorrower, 16000);
+  assert.equal(smallClear.cashToBorrower, 0);
   assert.equal(smallClear.frontRunnerTotal, 26000);
   assert.equal(frontRunnerFloor(smallClear.redemptions), 26000);
 });
@@ -208,7 +208,7 @@ test('a £300k first charge is not a mandatory redemption for Front Runner or a 
   assert.equal(moved.withFrontRunner.frontRunner, 65000);
   assert.equal(moved.withFrontRunner.raised, 247000);
   const letter = renderRequirementsLetter(accord, { scenarios: renderLoanScenarios(accord, 60000), date: '29 November 2026' });
-  assert.match(letter, /£200,000 request \+ £45,000 redemptions = £245,000 facility/);
+  assert.match(letter, /£200,000 requested \+ £45,000 redemptions = £245,000 facility/);
   assert.match(letter, /<span>In your pocket<\/span><strong>£0<\/strong>/);
   assert.doesNotMatch(letter, /£345,000|£545,000/);
   assert.match(letter, /To be cleared/);
@@ -357,7 +357,7 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
     first_charge_status: 'Up to date',
     second_charges: 'No', arrears: 'No', redemption_structure: 'Add on top of requested amount',
   }, false, false);
-  assert.equal(lifted.clean.front_runner_cash_to_borrower, 26000);
+  assert.equal(lifted.clean.front_runner_cash_to_borrower, 10000);
   assert.equal(lifted.clean.front_runner_total, 26000);
   assert.equal(saved.clean.front_runner_cash_to_borrower, 50000);
   assert.equal(saved.clean.front_runner_total, 95000);
@@ -556,7 +556,9 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.match(renderScorecard(answers, { scenarios: renderLoanScenarios(answers, null) }), /source your main loan terms and your Front Runner in parallel/);
   const pending = renderLoanScenarios(answers, null);
   assert.match(pending, /£247,000/);
-  assert.match(pending, /Cost of Front Runner: £45,000/);
+  assert.match(pending, /Redemptions cleared on your behalf: £45,000/);
+  assert.match(pending, /Redemptions cleared separately: £45,000/);
+  assert.equal(pending.split("Redemptions cleared separately").length - 1, 1);
   assert.doesNotMatch(pending, /£137,000|£181,146|£220,854/);
   const html = renderScorecard(answers, { scenarios: renderLoanScenarios(answers, gross) });
   assert.match(html, /<span>Amount you requested<\/span><strong>£200,000<\/strong>/);
@@ -595,8 +597,8 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.match(withTiming, /The Front Runner \(£65,000\*\) is repaid from it straight away\./);
   assert.match(withTiming, /That leaves you with £135,000\./);
   assert.doesNotMatch(withTiming, /Main loan completion: that leaves/);
-  assert.match(withTiming, /So the total you receive is £155,000/);
-  assert.match(withTiming, /Cost of Front Runner: £45,000\*/);
+  assert.match(withTiming, /Total you receive: £155,000/);
+  assert.match(withTiming, /Redemptions cleared on your behalf: £45,000/);
   assert.doesNotMatch(withTiming, /The premium of the Front Runner/);
   const mainCard = withTiming.slice(withTiming.indexOf("Main loan only"), withTiming.indexOf("With Front Runner"));
   const withCard = withTiming.slice(withTiming.indexOf("With Front Runner"));
@@ -628,7 +630,8 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.match(report.text, /In your pocket: £20,000/);
   assert.match(report.text, /Left after the Front Runner is repaid: £135,000/);
   assert.match(report.text, /Total you receive: £155,000/);
-  assert.match(report.text, /Cost of Front Runner: £45,000\*/);
+  assert.match(report.text, /Redemptions cleared on your behalf: £45,000/);
+  assert.match(report.text, /not included/);
   assert.match(report.text, /Both routes leave you with the same £200,000; the Front Runner route adds speed\./);
   assert.doesNotMatch(report.text, /Your choice|recommended|interest rate|\b90 days\b/i);
   const plain = lorSnapshot({
@@ -651,8 +654,8 @@ test('the final page is a scorecard and hides the under-80 lease flag', () => {
     lease_extension_flag: true,
     lease_extension_reason: 'Lease under 80 years: discuss lease extension',
     property_value: 400000,
-    security_address: '1 Test Street',
-    security_postcode: 'SW1A 1AA',
+    security_address: '1 Test Street, London, SW6 5AA',
+    security_postcode: 'SW6 5AA',
     loan_amount: 200000,
     first_charge_balance: 100000,
     first_charge_lender: 'Test Lender',
@@ -683,6 +686,7 @@ test('the final page is a scorecard and hides the under-80 lease flag', () => {
   assert.match(html, /29 November 2026/);
   assert.match(html, /Ada Borrower/);
   assert.match(html, /1\. Primary security/);
+  assert.equal(html.split("SW6 5AA").length - 1, 1);
   assert.match(html, /Residential, House/);
   assert.match(html, /1,200 sq ft/);
   assert.match(html, /Leasehold/);
@@ -752,7 +756,7 @@ test('a £70,000 Front Runner gross leaves £130,000 and totals £185,000, and e
   const flow = cashFlowBlock(200000, 55000, 70000);
   assert.match(flow, /£130,000/);
   assert.match(flow, /£185,000/);
-  assert.match(flow, /Cost of Front Runner: £15,000\*/);
+  assert.match(flow, /Redemptions cleared on your behalf: £15,000/);
   assert.doesNotMatch(flow, /£129,000|£184,000/);
   assert.equal(mainLoanPaysLine(200000, 70000), 'Main loan £200,000 (£200,000 − £70,000* Front Runner repaid = £130,000) net pays off the FrontRunner gross of £70,000*.');
   assert.match(boostNoOption({ original: 200000, total: sums.totalReceived, gross: 70000 }), /you get £185,000/);
@@ -858,6 +862,16 @@ test('Front Runner figures wait for the borrowing answers, then use one redempti
   const back = shouldOpenFrontRunnerIntro({ due: true, signature: 'ready', openedSignature: committed.openedSignature, commit: true });
   assert.equal(back.open, true);
   assert.equal(back.clearSeen, true);
+  assert.equal(frontRunnerAmount(0, 0), 26000);
+  assert.equal(frontRunnerAmount(5000, 0), 26000);
+  assert.equal(frontRunnerAmount(45000, 0), 45000);
+  assert.equal(frontRunnerAmount(45000, 30000), 75000);
+  assert.match(frontRunnerOfferLine(0, 0), /£26,000 now \(the minimum\)/);
+  assert.match(frontRunnerOfferLine(0, 0), /Nothing has been chosen for your pocket yet/);
+  assert.doesNotMatch(frontRunnerOfferLine(0, 0), /in your pocket/);
+  assert.match(frontRunnerOfferLine(5000, 0), /£5,000 clearing redemptions and £21,000 available/);
+  assert.match(frontRunnerOfferLine(45000, 0), /£45,000 now, with £45,000 clearing redemptions/);
+  assert.match(frontRunnerOfferLine(45000, 30000), /£75,000 now \(£45,000 clearing redemptions and £30,000 in your pocket\)/);
   assert.equal(borrowerFrontRunnerCash({ pocket: null, redemptions: null, mainNet: 200000 }), null);
   assert.equal(borrowerFrontRunnerCash({ pocket: 55000, redemptions: null, mainNet: 200000 }), null);
   assert.equal(borrowerFrontRunnerCash({ pocket: 55000, redemptions: 15000, mainNet: null }), null);
