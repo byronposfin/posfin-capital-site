@@ -82,6 +82,13 @@ test('a saved lead keeps one lender, a real phone, lease flag, home, AST and exp
   assert.match(propertyBlock, /security_postcode/);
   assert.match(propertyBlock, /security_address/);
   assert.doesNotMatch(page.slice(page.indexOf('The loan')), /"security_postcode"/);
+  const sale = validate({ exit_plan: 'Sale of another property', exit_sale_address: '1 Other Road' }, false, false);
+  assert.equal(sale.clean.exit_sale_address_pending, true);
+  assert.equal(sale.clean.exit_sale_address, undefined);
+  assert.equal(validate({ exit_plan: 'Sale of the security property (preferred)' }, false, false).clean.exit_sale_address_pending, undefined);
+  assert.match(page, /id="exitSaleLater"/);
+  assert.match(page, /do not need to enter it on this form/);
+  assert.doesNotMatch(page, /exit_sale_address"/);
   assert.equal(home.clean.ast_available, 'No');
   assert.equal(home.clean.first_charge_expiry_month, '2024-06');
   assert.equal(home.clean.second_charge_lender, 'HMRC charge');

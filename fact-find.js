@@ -8,9 +8,9 @@ import { FINDER_MARKUP, bindSecurityAddressPicker, openPopout } from "/lib/ff-ad
 import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-breakdown";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
-import * as S from "/lib/ff-schema.js?v=20261129-expiry";
+import * as S from "/lib/ff-schema.js?v=20261129-exitsale";
 import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, POCKET_MIN, defaultSlider, frontRunnerDiagramHtml, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-contingency";
-import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-frcharge";
+import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -143,6 +143,7 @@ function syncLegalHelp(){
   if(zero) zero.classList.toggle("hide", !el || el.value!=="0");
   if(unsure) unsure.classList.toggle("hide", !el || el.value!=="Not sure");
 }
+document.querySelector('.step[data-i="4"]')?.insertAdjacentHTML("beforeend", '<p class="why hide" id="exitSaleLater">We will ask for the address of the other property you plan to sell a little later. You do not need to enter it on this form.</p>');
 syncLegalHelp();
 document.getElementById("legal_buffer").addEventListener("change", syncLegalHelp);
 for (const key of ["epc_rating","epc_certificate_number","epc_registration_date","epc_floor_area_m2","epc_habitable_rooms","epc_lookup_status"]) {
@@ -234,6 +235,8 @@ function syncBranches(){
   if(exitOther){ exitOther.disabled=!exitOn; exitOther.parentElement.classList.toggle("hide",!exitOn); if(!exitOn) exitOther.value=""; }
   const exitHelp=$("#exit_helper");
   if(exitHelp){ const text=exitHelper(a.exit_plan, isRegulatedEnquiry(a)); exitHelp.textContent=text; exitHelp.classList.toggle("hide", !text); }
+  const exitLater=$("#exitSaleLater");
+  if(exitLater) exitLater.classList.toggle("hide", a.exit_plan!==EXIT_OTHER_SALE);
   const noMortgage=a.first_charge_status==="No mortgage";
   for(const id of ["first_charge_lender","first_charge_balance"]){ const el=document.getElementById(id); if(!el) continue; el.disabled=noMortgage; el.parentElement.classList.toggle("hide", noMortgage); if(noMortgage) el.value=""; }
   const otherLender=$("#first_charge_lender_other");
