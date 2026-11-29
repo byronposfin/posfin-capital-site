@@ -6,7 +6,7 @@ import { routeCard, LIKELY_ROUTE_SECOND, LIKELY_ROUTE_SECOND_IN_TERM, LIKELY_ROU
 import { addressIsConfirmed } from "../lib/ff-address-picker.js";
 import { priceNhf } from "../lib/ff-frontrunner-pricing.js";
 import { frontRunnerDiagramHtml, renderLoanScenarios, renderRequirementsLetter } from "../lib/ff-front-runner.js";
-import { LIZZIE_CALL_HTML, LIZZIE_CALL_LINE, LIZZIE_CALL_MINUTES, LIZZIE_CALL_NO, LIZZIE_CALL_YES, LIZZIE_IDLE_MS, LIZZIE_LINE, PURPOSE_CHIPS, applyChip, exitNoteShouldOpen, planFromTypedHeadline, purposeStoryHtml, storyFromAnswers } from "../lib/ff-story.js";
+import { LIZZIE_INTRO_HTML, LIZZIE_LINE, PURPOSE_CHIPS, applyChip, exitNoteShouldOpen, planFromTypedHeadline, purposeStoryHtml, storyFromAnswers } from "../lib/ff-story.js";
 import { buildLorModel, lorSnapshot } from "../lib/lor-report.js";
 
 test("the route follows first charge, second charge, and a mortgage still in term", () => {
@@ -74,23 +74,12 @@ test("a chosen address is confirmed once, and the Front Runner hero keeps typica
   assert.match(story, /assets\/team\/lizzie\.webp/);
   assert.doesNotMatch(story, /byron\.webp/);
   assert.equal(LIZZIE_LINE, "I'm Lizzie, I'll guide you through this.");
-  assert.equal(LIZZIE_CALL_LINE, "If you have any troubles, I can give you a call now to run through it for you.");
-  assert.equal(LIZZIE_CALL_MINUTES, "It'll take no longer than 3–5 minutes.");
-  assert.match(LIZZIE_CALL_HTML, /lizzie-call-note/);
-  assert.equal(LIZZIE_CALL_YES, "Yes, please call me now");
-  assert.equal(LIZZIE_CALL_NO, "No thank you, I'll fill it in");
-  assert.equal(LIZZIE_IDLE_MS, 50000);
-  assert.match(LIZZIE_CALL_HTML, /id="lizzieCallYes"/);
-  assert.match(LIZZIE_CALL_HTML, /id="lizzieCallNo"/);
-  assert.doesNotMatch(LIZZIE_CALL_HTML, /I'm just going to call you now/);
-  assert.match(form, /lizzieTyping\(\)/);
-  assert.match(form, /noteLizzieStep/);
-  assert.match(form, /LIZZIE_IDLE_MS/);
-  assert.match(form, /accepted:true/);
-  assert.doesNotMatch(form, /leaving===0\) maybeLizzieCall/);
+  assert.match(LIZZIE_INTRO_HTML, /lizzie-intro/);
+  assert.doesNotMatch(form + story, /lizzieCall|LIZZIE_CALL_|Yes, please call me now|give you a call now/);
+  assert.doesNotMatch(form, /lizzieTyping\(\)|noteLizzieStep|armLizzieIdle|maybeLizzieCall/);
+  assert.doesNotMatch(form + story, /tel:\+447365587773|Call Lizzy now/);
   const savedAt = form.indexOf("Your scorecard is saved");
-  const callAt = form.indexOf("maybeLizzieCall(phone,", savedAt);
-  assert.ok(savedAt > 0 && callAt > savedAt, "the call offer can open after the scorecard is saved");
+  assert.ok(savedAt > 0, "the scorecard confirmation is still shown after submit");
   const page = readFileSync(new URL("../fact-find.html", import.meta.url), "utf8");
   assert.match(page, /\.lizzie-call-actions \.btn\{flex:1 1 180px/);
   assert.match(page, /max-width:640px\)\{\.lizzie-call-actions\{flex-direction:column\}/);
