@@ -779,6 +779,13 @@ test('a £70,000 Front Runner gross leaves £130,000 and totals £185,000, and e
   assert.match(cards, /Nets you £200,000 after the Front Runner is repaid, plus a fast payout of £55,000 in 3–5 days\./);
   assert.match(cards, /Both routes leave you with the same £200,000; the Front Runner route adds speed\./);
   assert.match(cards, /£217,974\* = £200,000 requested \+ £15,974\* Front Runner cost \+ £2,000 legal allowance\./);
+  const waiting = routeComparisonHtml({ original: 200000, raised: null, paidNow: 55000, cost: null, legal: 2000 });
+  assert.match(waiting, /Raised main loan with Front Runner/);
+  assert.match(waiting, /To confirm/);
+  assert.doesNotMatch(waiting, /£0|−£|£147,000/);
+  const negative = routeComparisonHtml({ original: 200000, raised: 147000, paidNow: 55000, cost: -55000, legal: 2000 });
+  assert.match(negative, /To confirm/);
+  assert.doesNotMatch(negative, /£147,000|−£55,000/);
   assert.match(frontRunnerSectionHtml(), /id="frRouteCompare"/);
   const scenarios = loanScenarios({
     loan_amount: 200000, property_value: 400000, legal_buffer: '2000', contingency_buffer: '0',
