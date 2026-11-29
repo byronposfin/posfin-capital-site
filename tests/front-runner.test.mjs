@@ -10,10 +10,10 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, loanScenarios, mainLoanPaysLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, storeRaisedMainLoan,
+  defaultSlider, frontRunnerDiagramHtml, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, loanScenarios, mainLoanPaysLine, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, boostYesOption, boostNoOption, storeRaisedMainLoan,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
-import { buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
+import { BORROWER_TITLE, buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
 import { renderScorecard } from '../lib/ff-finance.js';
 
 const BANNED = /interest rate|monthly rate|\bapr\b|12\s*%|broker fee|\b90\s+days\b|three months|per month|\bpremium\b|starting figure|projected/i;
@@ -213,6 +213,9 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(client, /Borrower(?:'|&#39;)s own solicitor/);
   assert.doesNotMatch(client, /more historic/);
   assert.match(client, /Indicative only\. All figures and details must be confirmed by the lender\./);
+  assert.match(client, /class="btn btn-teal fr-how" id="openFrontRunnerDiagram"/);
+  assert.match(client, /See how it would work/);
+  assert.doesNotMatch(client, /openFrontRunnerDiagram" class="btn btn-ghost"/);
   assert.match(client, /id="declared"/);
   assert.doesNotMatch(client, /checked/);
   assert.doesNotMatch(client, /Discussed with|Internal note|Jody Martin|describe the business use|majority of the mandatory redemptions|majority of the loan above/);
@@ -336,7 +339,20 @@ test('Byron\'s boost is £223,000 without contingency and £228,000 with it', ()
   assert.equal(withContingency.boostedMain, 228000);
   assert.equal(boostBreakdown(withContingency).equation, 'Raised main loan £228,000 = £200,000 original + £21,000 FrontRunner cost + £2,000 legal allowance + £5,000 contingency');
   assert.equal(boostQuestionLine(200000, 18854), 'Would you like the main loan raised to cover the FrontRunner cost of £18,854? You still get your original £200,000.');
-  assert.equal(mainLoanPaysLine(200000, 83854), 'Main loan £200,000 net pays off the FrontRunner gross of £83,854.');
+  const v13Gross = Math.round(priceNhf(65000).gross);
+  const received = roundedFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: v13Gross });
+  assert.equal(received.total, received.net + received.completion);
+  assert.notEqual(received.total, received.gross + received.completion);
+  assert.equal(mainLoanPaysLine(received.main, received.gross), `Main loan ${roundedPounds(received.main)} (${roundedPounds(received.main)} − ${roundedPounds(received.gross)} Front Runner repaid = ${roundedPounds(received.completion)}) net pays off the FrontRunner gross of ${roundedPounds(received.gross)}.`);
+  assert.equal(receiveBreakdownLine({ net: received.net, left: received.completion, main: received.main, gross: received.gross, total: received.total }), `${roundedPounds(received.net)} Front Runner paid now + ${roundedPounds(received.completion)} left from your ${roundedPounds(received.main)} main loan after it repays the Front Runner (${roundedPounds(received.gross)} gross) = ${roundedPounds(received.total)}.`);
+  const stay = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: v13Gross, legal: 2000, contingency: 0 });
+  const raised = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: v13Gross, legal: 2000, contingency: 5000 });
+  assert.equal(boostYesOption({ raised: stay.boostedMain, legal: 2000, original: 200000 }), `Yes. Main loan becomes ${roundedPounds(stay.boostedMain)} (incl. £2,000 legal allowance), and you still get your full £200,000 after the Front Runner is repaid`);
+  assert.equal(boostYesOption({ raised: raised.boostedMain, legal: 2000, original: 200000, contingency: 5000 }), `Yes. Main loan becomes ${roundedPounds(raised.boostedMain)} (incl. £2,000 legal allowance and £5,000 contingency), and you still get your full £200,000 after the Front Runner is repaid`);
+  assert.notEqual(stay.boostedMain, raised.boostedMain);
+  assert.equal(boostNoOption({ original: received.main, total: received.total, gross: received.gross }), `No. Main loan stays ${roundedPounds(received.main)}, and you get ${roundedPounds(received.total)} after the Front Runner (${roundedPounds(received.gross)}) is repaid`);
+  assert.match(frontRunnerDiagramHtml(), /id="frBoostYesLabel"/);
+  assert.match(frontRunnerDiagramHtml(), /id="frBoostNoLabel"/);
   const before = reconcileFrontRunner({ pocket: 20000, redemptions: 45000, mainNet: 200000, frGross: 83854, legal: 2000, contingency: 0 });
   assert.equal(before.cost, 18854);
   assert.equal(before.boostedMain, 220854);
@@ -437,8 +453,20 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.equal(without.withFrontRunner.raised, 220854);
   assert.equal(answers.loan_amount, 200000);
   assert.equal(loanScenarios(answers, null).withFrontRunner.raised, null);
+  assert.equal(loanScenarios(answers, null).withFrontRunner.frontRunner, 65000);
+  assert.equal(loanScenarios(answers, null).withFrontRunner.redemptions, 45000);
+  assert.equal(loanScenarios(answers, null).withFrontRunner.pocket, 20000);
   assert.equal(loanScenarios(answers, undefined).withFrontRunner.raised, null);
   assert.equal(loanScenarios({ ...answers, front_runner_gross: null }, null).withFrontRunner.raised, null);
+  assert.match(renderLoanScenarios(answers, null), /Front Runner<\/span><strong>£65,000<\/strong>/);
+  const chosenWithoutPocket = { ...answers, front_runner: 'Yes' };
+  delete chosenWithoutPocket.front_runner_cash_to_borrower;
+  const fromInputs = loanScenarios(chosenWithoutPocket, null);
+  assert.equal(fromInputs.withFrontRunner.redemptions, 45000);
+  assert.equal(fromInputs.withFrontRunner.pocket, 0);
+  assert.equal(fromInputs.withFrontRunner.frontRunner, 45000);
+  assert.equal(fromInputs.withFrontRunner.raised, null);
+  assert.match(renderScorecard(answers, { scenarios: renderLoanScenarios(answers, null) }), /source your main loan terms and your Front Runner in parallel/);
   const pending = renderLoanScenarios(answers, null);
   assert.match(pending, /To confirm/);
   assert.doesNotMatch(pending, /£137,000|£181,146/);
@@ -495,7 +523,7 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.match(plain.scenario_main_amount, /£200,000/);
 });
 
-test('the final page is a letter of requirements and hides the under-80 lease flag', () => {
+test('the final page is a scorecard and hides the under-80 lease flag', () => {
   const answers = {
     full_name: 'Ada Borrower',
     asset_type: 'Residential',
@@ -532,7 +560,9 @@ test('the final page is a letter of requirements and hides the under-80 lease fl
     date: '29 November 2026',
   });
   assert.match(html, /src="\/logo.png"/);
-  assert.match(html, /<h2>Letter of Requirements<\/h2>/);
+  assert.match(html, /aria-label="Scorecard"/);
+  assert.match(html, /<h2>Scorecard<\/h2>/);
+  assert.doesNotMatch(html, /Letter of Requirements/);
   assert.match(html, /29 November 2026/);
   assert.match(html, /Ada Borrower/);
   assert.match(html, /1\. Primary security/);
@@ -575,6 +605,9 @@ test('the final page is a letter of requirements and hides the under-80 lease fl
   assert.match(soon, /Funds needed: Within 2 weeks/);
   const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
   assert.match(page, /step>=4\) return renderRequirementsLetter/);
+  assert.match(page, /Your scorecard is saved/);
+  assert.match(page, /Your Lending Options Report has been prepared/);
+  assert.equal(BORROWER_TITLE, 'Lending Options Report');
   const footer = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
   assert.match(footer, /YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT\./);
 });

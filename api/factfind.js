@@ -24,7 +24,8 @@ import { drainLeadOps } from "../lib/lead-ops.js";
 import { drainSheet } from "../lib/lead-sheet.js";
 import { isVerifyRequest, SYNTHETIC } from "../lib/verify-request.js";
 import { validate } from "../lib/ff-schema.js";
-import { applyStoredQuote, formatQuotePounds, quoteFrontRunner } from "../lib/ff-frontrunner-pricing.js";
+import { applyStoredQuote, formatQuotePounds, priceNhf, quoteFrontRunner } from "../lib/ff-frontrunner-pricing.js";
+import { loanScenarios } from "../lib/ff-front-runner.js";
 import { canonicalProduct, FRONT_RUNNER_PRODUCT_NAMES } from "../lib/ff-frontrunner-staff.js";
 import { POSFIN_PHONE_DISPLAY } from "../lib/contact.js";
 import { looksLikeTestLead, markedTestJourney, referencePrefix, responseTestMode } from "../lib/ff-test-lead.js";
@@ -172,6 +173,23 @@ async function health(cfg) {
   return out;
 }
 
+export function quotePayload(answers) {
+  const quoted = quoteFrontRunner(answers);
+  if (quoted && Number.isFinite(quoted.formulaGross)) {
+    return {
+      ok: true,
+      netLoan: formatQuotePounds(quoted.netLoan),
+      grossLoan: formatQuotePounds(quoted.grossLoan),
+      redemptions: formatQuotePounds(quoted.redemptions),
+      frontRunnerGrossPounds: Math.round(quoted.formulaGross),
+    };
+  }
+  const net = loanScenarios(answers, null).withFrontRunner.frontRunner;
+  const priced = Number.isFinite(net) && net > 0 ? priceNhf(net) : null;
+  if (!priced || !Number.isFinite(priced.gross)) return { ok: false };
+  return { ok: true, frontRunnerGrossPounds: Math.round(priced.gross) };
+}
+
 export default async function handler(req, res) {
   const cfg = readConfig();
   try {
@@ -191,12 +209,14 @@ export default async function handler(req, res) {
     }
     if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
     if (req.method !== "POST") return send(res, 405, { ok: false, error: "method_not_allowed" });
+    const body = await readBody(req);
+    const action = String(body.action || "");
+    if (action === "quote") return send(res, 200, quotePayload(body && body.answers));
     if (!cfg.ok) {
       // Loud server-side signal (names only, never values) so a misconfiguration cannot fail silently.
       console.error("factfind_not_configured", JSON.stringify({ reason: cfg.reason, missing: cfg.missing, backend: cfg.backendName }));
       return unavailable(res, "backend_not_configured", { reason: cfg.reason });
     }
-    const body = await readBody(req);
     const verified = isVerifyRequest(req);
     if (verified && cfg.backendName === "leads") cfg.testRun = true;
     if (verified && body.answers && typeof body.answers === "object") {
@@ -205,17 +225,11 @@ export default async function handler(req, res) {
       body.answers.phone = SYNTHETIC.phone;
       body.answers.ai_call_consent = false;
     }
-    const action = String(body.action || "");
-    if (action === "quote") {
-      const quoted = quoteFrontRunner(body && body.answers);
-      if (!quoted) return send(res, 200, { ok: false });
-      return send(res, 200, {
-        ok: true,
-        netLoan: formatQuotePounds(quoted.netLoan),
-        grossLoan: formatQuotePounds(quoted.grossLoan),
-        redemptions: formatQuotePounds(quoted.redemptions),
-        frontRunnerGrossPounds: Math.round(quoted.formulaGross),
-      });
+    if (action === "lizzie_call") {
+      const preview = process.env.VERCEL_ENV !== "production" || process.env.FF_TEST_RUN === "true" || !!cfg.testRun;
+      const broker = body.broker === "Chris" ? "Chris" : "Byron";
+      if (preview) console.info("lizzie_call_preview", JSON.stringify({ broker, later: Boolean(body.later), testMode: true, called: false }));
+      return send(res, 200, { ok: true, called: false, testMode: preview, broker });
     }
     if (!["save", "load", "submit"].includes(action)) return send(res, 400, { ok: false, error: "unknown_action" });
     const meta = cfg.backend.meta ? { p_meta: buildMeta(cfg, req, body) } : {};
