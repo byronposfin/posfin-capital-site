@@ -10,7 +10,8 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-farmfollow";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-frchoice";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-product";
+import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
@@ -364,13 +365,13 @@ const productReview=document.createElement('div');productReview.id='productRevie
 // Never strip signs/ranges/TBC while typing: shared validation preserves meaning.
 const financialReview=document.createElement("div");financialReview.id="financialReview";$("#steps").after(financialReview);
 const FACT_FIND_TITLE="Fact find · Posfin Capital";
-const SCORECARD_TITLE="Scorecard · Posfin Capital";
 function setScorecardChrome(on){
-  document.title=on?SCORECARD_TITLE:FACT_FIND_TITLE;
+  const title=on?scorecardTitle(collect()):"";
+  document.title=on?`${title} · Posfin Capital`:FACT_FIND_TITLE;
   const meta=document.querySelector('meta[name="description"]');
   if(meta) meta.content=on?"Your Posfin scorecard. The figures you asked for, kept in one record.":"Posfin fact find. A fact-finding form only. Nothing is sent to a lender.";
   const heading=document.querySelector("main h1");
-  if(heading && heading.firstChild && heading.firstChild.nodeType===Node.TEXT_NODE) heading.firstChild.nodeValue=on?"Your scorecard ":"Your fact find ";
+  if(heading && heading.firstChild && heading.firstChild.nodeType===Node.TEXT_NODE) heading.firstChild.nodeValue=on?`${title} `:"Your fact find ";
 }
 function letterDate(){
   return new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
@@ -388,6 +389,7 @@ function updateFinancialReview(){
   productReview.classList.toggle("hide",step<2);
   financialReview.innerHTML=scorecardHtml(scenarioGross);
   financialReview.classList.toggle("hide",step<3);
+  if(step>=4) setScorecardChrome(true);
   if(step>=3) scheduleScenarioQuote(answers);
 }
 function scheduleScenarioQuote(answers){

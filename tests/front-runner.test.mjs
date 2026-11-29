@@ -560,8 +560,8 @@ test('the final page is a scorecard and hides the under-80 lease flag', () => {
     date: '29 November 2026',
   });
   assert.match(html, /src="\/logo.png"/);
-  assert.match(html, /aria-label="Scorecard"/);
-  assert.match(html, /<h2>Scorecard<\/h2>/);
+  assert.match(html, /aria-label="Scorecard — Back-to-back \(Front Runner \+ Main Bridge\)"/);
+  assert.match(html, /<h2>Scorecard — Back-to-back \(Front Runner \+ Main Bridge\)<\/h2>/);
   assert.doesNotMatch(html, /Letter of Requirements/);
   assert.match(html, /29 November 2026/);
   assert.match(html, /Ada Borrower/);
