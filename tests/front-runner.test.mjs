@@ -177,6 +177,9 @@ test('client copy stays inside the compliance lines', () => {
   assert.equal(BUSINESS_USE_INFO, 'Front Runner is for business use: the majority of the Front Runner loan must be used for business purposes.');
   assert.equal(BUSINESS_USE_CHECKBOX, 'I confirm that the majority of the Front Runner loan is for business use. This is my own declaration.');
   assert.equal(ELIGIBILITY_LINE, 'You may qualify for up to 50% LTV based on your equity');
+  const css = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
+  assert.match(css, /\.fr-rule\{[^}]*background:#FDECEC[^}]*color:#3D2424/);
+  assert.match(css, /\.fr-eligibility\{[^}]*background:#FBEFF1[^}]*color:#4A2A32/);
   assert.equal(UNAVAILABLE_LINE, 'Over 50% LTV: Front Runner not available on these figures.');
   assert.equal(INDICATIVE_LINE, 'Indicative illustration only. Not an offer. Subject to status, valuation and lender criteria.');
   assert.doesNotMatch(copy, BANNED);
