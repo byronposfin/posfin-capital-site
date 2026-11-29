@@ -9,7 +9,7 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
 import * as S from "/lib/ff-schema.js?v=20261129-exitsale";
-import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, POCKET_MIN, defaultSlider, frontRunnerDiagramHtml, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-contingency";
+import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-frlayout";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
@@ -521,15 +521,16 @@ function syncFrontRunner(){
     slider.disabled=!available;
     if(available){
       const maximum=view.picture.maximum;
-      slider.min=String(POCKET_MIN);
+      const floor=pocketFloor(view.redemptions);
+      slider.min=String(floor);
       slider.max=String(maximum);
       slider.step="1000";
       let current=money(slider.value);
-      if(!Number.isFinite(current) || current<POCKET_MIN || current>maximum || current%1000!==0){
-        current=Number.isFinite(current)?Math.min(maximum, Math.max(POCKET_MIN, Math.round(current/1000)*1000)):defaultSlider(maximum);
+      if(!Number.isFinite(current) || current<floor || current>maximum || current%1000!==0){
+        current=Number.isFinite(current)?Math.min(maximum, Math.max(floor, Math.round(current/1000)*1000)):defaultSlider(maximum, view.redemptions);
         slider.value=String(current);
       }
-      slider.setAttribute("aria-valuemin", String(POCKET_MIN));
+      slider.setAttribute("aria-valuemin", String(floor));
       slider.setAttribute("aria-valuemax", String(maximum));
       slider.setAttribute("aria-valuenow", slider.value);
       slider.setAttribute("aria-valuetext", pounds(Number(slider.value)));
@@ -553,16 +554,16 @@ function walkKey(picture){
 function paintRedemptionSplit(picture){
   const set=(id, text)=>{ const el=document.getElementById(id); if(el) el.textContent=text||""; };
   const breakdown=redemptionBreakdown(collect());
-  const redemptions=picture && Number.isFinite(picture.redemptions) ? Math.round(picture.redemptions) : breakdown.total;
-  const pocket=picture && Number.isFinite(picture.cashToBorrower) ? Math.round(picture.cashToBorrower) : null;
-  if(!Number.isFinite(redemptions)){ set("frClears",""); set("frClearsItems",""); set("frPocket",""); return; }
-  set("frClears", `Clears mandatory redemptions: ${roundedPounds(redemptions)}`);
-  const sum=breakdown.items.reduce((n,item)=>n+item.amount,0);
-  set("frClearsItems", breakdown.items.length && sum===redemptions ? breakdown.items.map(item=>`${item.label} ${roundedPounds(item.amount)}`).join(" + ") : "");
-  set("frPocket", Number.isFinite(pocket) ? `In your pocket: ${roundedPounds(pocket)}` : "");
-  if(Number.isFinite(pocket) && Number.isFinite(redemptions)){
-    set("frReminder", `You're receiving ${roundedPounds(redemptions + pocket)} in total: ${roundedPounds(redemptions)} clears your redemptions and ${roundedPounds(pocket)} goes in your pocket.`);
-  }
+  const redemptions=picture && Number.isFinite(picture.redemptions) ? Math.round(picture.redemptions) : (Number.isFinite(breakdown.total) ? breakdown.total : 0);
+  const pocket=picture && Number.isFinite(picture.cashToBorrower) ? Math.round(picture.cashToBorrower) : 0;
+  const lines=frontRunnerPopupLines({ pocket, redemptions, items: breakdown.items });
+  set("frNow", picture ? lines.net : "");
+  const fig=document.getElementById("frPocketFig");
+  if(fig) fig.textContent=picture ? lines.amount : "";
+  const wrap=document.getElementById("frRedemptions");
+  if(wrap) wrap.hidden=!picture || !lines.showRedemptions;
+  set("frClears", picture && lines.showRedemptions ? lines.clearing : "");
+  set("frReminder", "");
 }
 function paintFrontRunnerWalk(picture, gross, available){
   const set=(id, text)=>{ const el=document.getElementById(id); if(el) el.textContent=text||""; };
@@ -570,11 +571,13 @@ function paintFrontRunnerWalk(picture, gross, available){
   const calc=document.getElementById("frCalcPocket");
   const source=document.getElementById("front_runner_amount");
   if(calc && source){
-    calc.min=source.min||"0";
+    calc.min=source.min||"26000";
     calc.max=source.max||calc.max;
     calc.step=source.step||"1000";
     if(document.activeElement!==calc) calc.value=source.value;
   }
+  const box=document.getElementById("frPocketAmount");
+  if(box && source && document.activeElement!==box) box.value=source.value?`£${Number(source.value).toLocaleString("en-GB")}`:"";
   const contingent=picture && Number.isFinite(picture.contingency) ? picture.contingency : 0;
   const addOn=document.querySelector('input[name="fr_add_contingency"]:checked')?.value==="Yes";
   const ask=document.getElementById("frContingencyAsk");
@@ -585,7 +588,6 @@ function paintFrontRunnerWalk(picture, gross, available){
   if(!available || !picture || !Number.isFinite(gross)){
     set("frNetFig", available && picture ? roundedPounds(picture.frontRunnerTotal) : "");
     set("frGrossFig", "to confirm");
-    set("frNow", available && picture && Number.isFinite(picture.frontRunnerTotal) ? `Front Runner ${roundedPounds(picture.frontRunnerTotal)} net, paid now.` : "");
     set("frRepaid", available ? "Repays as to confirm gross." : "");
     set("frCost", "");
     set("frBalance", "");
@@ -606,7 +608,6 @@ function paintFrontRunnerWalk(picture, gross, available){
     contingency:addOn?picture.contingency:0,
   });
   if(!sums) return;
-  set("frNow", `Front Runner ${roundedPounds(sums.frNet)} net, paid now.`);
   set("frRepaid", `Repays as ${roundedPounds(sums.frGross)} gross.`);
   set("frBalanceLine", `Balance to you at completion ${roundedPounds(sums.completionBalance)}.`);
   set("frTotalLine", `Total you receive ${roundedPounds(sums.totalReceived)}.`);
@@ -614,7 +615,6 @@ function paintFrontRunnerWalk(picture, gross, available){
   set("frNetFig", roundedPounds(sums.frNet));
   set("frGrossFig", roundedPounds(sums.frGross));
   set("frCost", `Gross ${roundedPounds(sums.frGross)}. Cost ${roundedPounds(sums.cost)}.`);
-  set("frReminder", `You're receiving ${roundedPounds(sums.frNet)} in total: ${roundedPounds(sums.redemptions)} clears your redemptions and ${roundedPounds(sums.pocket)} goes in your pocket.`);
   set("frMainPays", `Your main loan of ${roundedPounds(sums.mainNet)} net pays off the Front Runner gross of ${roundedPounds(sums.frGross)}, all done for you, nice and easy.`);
   set("frBalance", roundedPounds(sums.completionBalance));
   const parts=[`${roundedPounds(sums.original)} original`, `${roundedPounds(sums.cost)} Front Runner cost`];
@@ -681,6 +681,18 @@ function mountFrontRunner(){
     const calc=document.getElementById("frCalcPocket");
     if(!slider || !calc) return;
     slider.value=calc.value;
+    slider.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  document.getElementById("frPocketAmount")?.addEventListener("change", ()=>{
+    const slider=document.getElementById("front_runner_amount");
+    const box=document.getElementById("frPocketAmount");
+    if(!slider || !box) return;
+    const floor=Number(slider.min)||26000;
+    const maximum=Number(slider.max)||floor;
+    let next=money(box.value);
+    next=Number.isFinite(next)?Math.round(next/1000)*1000:floor;
+    next=Math.min(maximum, Math.max(floor, next));
+    slider.value=String(next);
     slider.dispatchEvent(new Event("input",{bubbles:true}));
   });
   document.getElementById("declared")?.addEventListener("change", onDeclaredChange);

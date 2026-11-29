@@ -8,8 +8,8 @@ import {
   BUSINESS_USE_CHECKBOX, BUSINESS_USE_INFO, DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE,
   DISCUSSED_WITH_OPTIONS, ELIGIBILITY_LINE, INDICATIVE_LINE, INTRO_POPUP, LENDER_CONFIRMATION,
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
-  clientResultLines, defaultSlider, frontRunnerSectionHtml, frontRunnerWalk, illustrate,
-  introModalHtml, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
+  clientResultLines, defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate,
+  introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { buildLorModel, checkLorText } from '../lib/lor-report.js';
 
@@ -58,11 +58,21 @@ test('slider max keeps the first charge plus the amount at or under 50% LTV', ()
   assert.equal(sliderMax(200000, 95000), 0);
   assert.equal(sliderMax(401000, 0), 200000);
   assert.equal(sliderMax(null, 0), 0);
-  assert.equal(defaultSlider(100000), 0);
-  assert.equal(defaultSlider(26000), 0);
+  assert.equal(defaultSlider(100000), 26000);
+  assert.equal(defaultSlider(26000), 26000);
+  assert.equal(defaultSlider(20000), 26000);
+  assert.equal(pocketFloor(0), 26000);
+  assert.equal(pocketFloor(45000), 0);
+  assert.equal(pocketFloor(10000), 16000);
+  assert.equal(frontRunnerFloor(0), 26000);
+  assert.equal(frontRunnerFloor(45000), 45000);
+  assert.equal(frontRunnerFloor(10000), 26000);
   for (const amount of TYPICAL_FRONT_RUNNER_AMOUNTS) assert.equal(sliderAllows(amount, 100000), true);
   assert.equal(sliderAllows(-1000, 100000), false);
-  assert.equal(sliderAllows(0, 100000), true);
+  assert.equal(sliderAllows(0, 100000), false);
+  assert.equal(sliderAllows(0, 100000, 45000), true);
+  assert.equal(sliderAllows(10000, 100000, 10000), false);
+  assert.equal(sliderAllows(16000, 100000, 10000), true);
   assert.equal(sliderAllows(100500, 100000), false);
 });
 
@@ -99,6 +109,44 @@ test('illustration uses the example numbers and only three client figures', () =
   });
   assert.equal(below.cashToBorrower, 0);
   assert.equal(below.frontRunnerTotal, 45000);
+  const noRedemptions = illustrate({
+    propertyValue: 400000, firstCharge: 100000, frontRunnerNet: 0,
+    redemptions: 0, netAsk: 200000, legalAllowance: 0, contingency: 0,
+  });
+  assert.equal(noRedemptions.cashToBorrower, 26000);
+  assert.equal(noRedemptions.frontRunnerTotal, 26000);
+  const smallClear = illustrate({
+    propertyValue: 400000, firstCharge: 100000, frontRunnerNet: 0,
+    redemptions: 10000, netAsk: 200000, legalAllowance: 0, contingency: 0,
+  });
+  assert.equal(smallClear.cashToBorrower, 16000);
+  assert.equal(smallClear.frontRunnerTotal, 26000);
+  assert.equal(frontRunnerFloor(smallClear.redemptions), 26000);
+});
+
+test('Byron\'s Front Runner pop-up leads with net and pocket, then the redemption split', () => {
+  const withRedemptions = frontRunnerPopupLines({
+    pocket: 30000,
+    redemptions: 45000,
+    items: [
+      { label: 'Second charge (HMRC charge)', amount: 40000 },
+      { label: 'mortgage arrears', amount: 5000 },
+    ],
+  });
+  assert.equal(withRedemptions.net, 'FrontRunner £75,000 net paid now');
+  assert.equal(withRedemptions.pocket, 'In your pocket: £30,000');
+  assert.equal(withRedemptions.amount, '£30,000');
+  assert.equal(withRedemptions.showRedemptions, true);
+  assert.equal(withRedemptions.clearing, '£45,000 clearing: £40,000 second charge + £5,000 mortgage arrears');
+  const none = frontRunnerPopupLines({ pocket: 30000, redemptions: 0, items: [] });
+  assert.equal(none.net, 'FrontRunner £30,000 net paid now');
+  assert.equal(none.amount, '£30,000');
+  assert.equal(none.showRedemptions, false);
+  assert.equal(none.clearing, '');
+  const page = readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8');
+  assert.match(page, /fr-pocket-box/);
+  assert.match(page, /id="frPocketFig"/);
+  assert.match(page, /id="frRedemptions" hidden/);
 });
 
 test('an amount above the maximum is clamped before the gross loan is worked out', () => {
@@ -207,6 +255,14 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
   assert.equal(saved.errors.front_runner, undefined);
   assert.equal(saved.clean.front_runner, 'Yes');
   assert.equal(saved.clean.front_runner_amount, 95000);
+  const lifted = validate({
+    front_runner: 'Yes', front_runner_amount: 10000, loan_amount: 200000,
+    property_value: 400000, first_charge_balance: 100000,
+    charge_position: 'Second charge — current mortgage stays in place',
+    second_charges: 'No', arrears: 'No', redemption_structure: 'Add on top of requested amount',
+  }, false, false);
+  assert.equal(lifted.clean.front_runner_cash_to_borrower, 26000);
+  assert.equal(lifted.clean.front_runner_total, 26000);
   assert.equal(saved.clean.front_runner_cash_to_borrower, 50000);
   assert.equal(saved.clean.front_runner_total, 95000);
   assert.equal(saved.clean.front_runner_amount - saved.clean.front_runner_redemptions, saved.clean.front_runner_cash_to_borrower);
