@@ -10,7 +10,7 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, loanScenarios, mainLoanPaysLine, reconcileFrontRunner, renderLoanScenarios, storeRaisedMainLoan,
+  defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, loanScenarios, mainLoanPaysLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, storeRaisedMainLoan,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
@@ -487,4 +487,88 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   });
   assert.match(plain.scenario_raised, /£220,854/);
   assert.match(plain.scenario_main_amount, /£200,000/);
+});
+
+test('the final page is a letter of requirements and hides the under-80 lease flag', () => {
+  const answers = {
+    full_name: 'Ada Borrower',
+    asset_type: 'Residential',
+    residential_type: 'House',
+    square_footage: 1200,
+    property_tenure: 'Leasehold',
+    lease_years_remaining: 79,
+    lease_extension_flag: true,
+    lease_extension_reason: 'Lease under 80 years: discuss lease extension',
+    property_value: 400000,
+    security_address: '1 Test Street',
+    security_postcode: 'SW1A 1AA',
+    loan_amount: 200000,
+    first_charge_balance: 100000,
+    first_charge_lender: 'Test Lender',
+    first_charge_status: 'In arrears',
+    arrears: 'Yes',
+    first_charge_arrears_amount: 5000,
+    arrears_included_in_balance: 'Balance includes arrears',
+    second_charges: 'Yes',
+    second_charge_provider: 'HMRC charge',
+    second_charge_balance: 40000,
+    charge_position: 'Second charge — current mortgage stays in place',
+    redemption_structure: 'Add on top of requested amount',
+    legal_buffer: '2000',
+    contingency_buffer: '0',
+    timescale: 'As soon as possible',
+    front_runner: 'Yes',
+    front_runner_cash_to_borrower: 20000,
+  };
+  const gross = Math.round(priceNhf(65000).gross);
+  const html = renderRequirementsLetter(answers, {
+    scenarios: renderLoanScenarios(answers, gross),
+    date: '29 November 2026',
+  });
+  assert.match(html, /src="\/logo.png"/);
+  assert.match(html, /<h2>Letter of Requirements<\/h2>/);
+  assert.match(html, /29 November 2026/);
+  assert.match(html, /Ada Borrower/);
+  assert.match(html, /1\. Primary security/);
+  assert.match(html, /Residential, House/);
+  assert.match(html, /1,200 sq ft/);
+  assert.match(html, /Leasehold/);
+  assert.match(html, /79 years remaining/);
+  assert.match(html, /£400,000/);
+  assert.doesNotMatch(html, /discuss lease extension|under 80|lease_extension/i);
+  assert.match(html, /2\. Existing charges/);
+  assert.match(html, /First charge — Test Lender — £100,000 — Stays in place/);
+  assert.match(html, /Second charge — HMRC charge — £40,000 — to be cleared/);
+  assert.match(html, /3\. Facility requirements/);
+  assert.match(html, /Amount requested/);
+  assert.match(html, /£200,000/);
+  assert.match(html, /Mandatory redemptions are added on top/);
+  assert.match(html, /£45,000/);
+  assert.match(html, /£5,000/);
+  assert.match(html, /In your pocket/);
+  assert.match(html, /Legal allowance/);
+  assert.match(html, /£2,000/);
+  assert.match(html, /Contingency/);
+  assert.match(html, /4\. Funding scenarios/);
+  assert.match(html, /Main loan only \(no Front Runner\)/);
+  assert.match(html, /With Front Runner/);
+  assert.match(html, /£220,854/);
+  assert.equal([...html.matchAll(/<article class="loan-scenario">/g)].length, 2);
+  assert.match(html, /5\. Urgency/);
+  assert.match(html, /Funds needed: As soon as possible/);
+  assert.match(html, /Your home may be repossessed if you do not keep up repayments on a mortgage or any other debt secured on it\./);
+  assert.match(html, /Posfin Capital is authorised and regulated as a credit broker\. This Front Runner is an unregulated product, so the statutory protections that apply to regulated credit do not apply to it\./);
+  assert.doesNotMatch(html, /Your choice|recommended|interest rate|\b90\s+days\b/i);
+  assert.equal(answers.loan_amount, 200000);
+  const calm = renderRequirementsLetter({ ...answers, timescale: 'Flexible — no immediate pressure' }, {
+    scenarios: renderLoanScenarios(answers, gross),
+    date: '29 November 2026',
+  });
+  assert.doesNotMatch(calm, /5\. Urgency/);
+  const soon = renderRequirementsLetter({ ...answers, timescale: 'Within 2 weeks' }, { scenarios: '', date: '29 November 2026' });
+  assert.match(soon, /Funds needed: Within 2 weeks/);
+  const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
+  assert.match(page, /step>=4\) return renderRequirementsLetter/);
+  const footer = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
+  assert.match(footer, /YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT\./);
 });
