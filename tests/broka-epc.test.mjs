@@ -12,7 +12,7 @@ const base = {
   property_experience: '2–5 properties', security_postcode: 'TN39 3DH', property_value: '400000',
   bedrooms: '3', rental_status: 'Not let', loan_amount: '150000', purpose: 'Refinance / repay existing lender',
   timescale: 'Within a month', charge_position: 'First charge — replacing/clearing the current lender',
-  first_charge_lender: 'HALIFAX', redemption_structure: 'Deduct within requested amount',
+  first_charge_lender: 'HALIFAX', redemption_structure: 'Add on top of requested amount',
   legal_buffer: '2000', contingency_buffer: '0', panel_solicitor_opt_in: 'Not sure — discuss on call',
   credit_profile: 'Good — minor historic issues only', contact_consent: true,
 };

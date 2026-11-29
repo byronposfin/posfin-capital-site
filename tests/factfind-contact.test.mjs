@@ -16,7 +16,7 @@ const adult = {
   property_experience: '1 property', security_postcode: 'SW1A 1AA', property_value: '500000',
   bedrooms: '2', rental_status: 'Not let', loan_amount: '200000', purpose: 'Property purchase',
   timescale: 'Within a month', charge_position: 'First charge — replacing/clearing the current lender',
-  first_charge_lender: 'NONE', redemption_structure: 'Not sure — discuss on call',
+  first_charge_lender: 'NONE', redemption_structure: 'Add on top of requested amount',
   legal_buffer: '0', contingency_buffer: '0', panel_solicitor_opt_in: 'Not sure — discuss on call',
   credit_profile: 'Excellent — clean credit history', contact_consent: true,
 };

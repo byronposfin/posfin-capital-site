@@ -54,6 +54,36 @@ test('the exit note is a skippable pop-up and the old next step is gone', () => 
   assert.equal(no.clean.second_charges, 'No');
   assert.equal(no.clean.second_charge_balance, 0);
   assert.equal(no.clean.second_charge_provider, undefined);
+  assert.match(page, /first_charge_status: pair\(CHARGE_STATUS\)/);
+  assert.match(page, /restrictions: pair\(\["Yes", "No"\]\)/);
+  assert.doesNotMatch(page, /redemption_structure: pair/);
+  const arrears = validate({ first_charge_status: 'In arrears', first_charge_arrears_amount: 5000, first_charge_balance: 100000 }, false, false);
+  assert.equal(arrears.clean.first_charge_status, 'In arrears');
+  assert.equal(arrears.clean.first_charge_arrears_amount, 5000);
+  const clear = validate({ first_charge_status: 'No mortgage', first_charge_balance: 100000, first_charge_arrears_amount: 5000 }, false, false);
+  assert.equal(clear.clean.first_charge_balance, 0);
+  assert.equal(clear.clean.first_charge_arrears_amount, 0);
+  const restricted = validate({ restrictions: 'Yes', restriction_details: 'A restriction is noted.' }, false, false);
+  assert.equal(restricted.clean.restriction_details, 'A restriction is noted.');
+  const open = validate({ restrictions: 'No', restriction_details: 'Stale' }, false, false);
+  assert.equal(open.clean.restriction_details, undefined);
+  const redeemed = validate({ redemption_structure: 'Not sure — discuss on call' }, false, false);
+  assert.equal(redeemed.clean.redemption_structure, 'Add on top of requested amount');
+  assert.equal(redeemed.errors.redemption_structure, undefined);
+  assert.equal(validate({}, false, false).clean.redemption_structure, 'Add on top of requested amount');
+  assert.match(page, /id="redemption_note"/);
+  assert.match(page, /Mandatory redemptions \(second charges and arrears\) are added on top/);
+  assert.match(page, /legal_buffer: moneyChoice/);
+  assert.match(page, /contingency_buffer: moneyChoice/);
+  assert.match(page, /panel_solicitor_opt_in: pair/);
+  assert.match(page, /id="legal_buffer_zero"/);
+  assert.match(page, /id="legal_buffer_unsure"/);
+  assert.match(page, /missed_payments: pair\(\["None", "One", "Two or more", "No mortgage during this period", "Not sure"\]\)/);
+  assert.doesNotMatch(page, /credit_profile: pair|credit_events: pair/);
+  assert.equal(validate({ missed_payments: 'Two or more' }, false, false).clean.missed_payments, 'Two or more');
+  assert.match(page, /contact_pref: pair\(O\.contact_pref\)/);
+  assert.match(page, /speechButtonHtml\(k\)/);
+  assert.equal(validate({ contact_pref: 'Weekends' }, false, false).clean.contact_pref, 'Weekends');
 });
 
 test('speech buttons stay hidden until the browser can listen', () => {

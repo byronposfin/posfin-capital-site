@@ -13,7 +13,7 @@ import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-
 import * as S from "/lib/ff-schema.js?v=20261129-choices";
 import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-flow";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
-import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
+import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -63,7 +63,7 @@ const STEPS = [
   ["second_charge_balance","Second-charge balance *",{ph:"£40,000"}],
   ["restrictions","Any title restrictions? *",{}],
   ["restriction_details","Please describe the restriction",{full:1}],
-  ["redemption_structure","Mandatory redemptions are added on top of the amount you want to receive *",{full:1}]]},
+  ["redemption_structure","Mandatory redemptions",{full:1}]]},
  {t:"Credit & consent", s:"Your credit profile and the best time to contact you.", f:[
   ["legal_buffer","Your legal allowance choice *",{}],
   ["contingency_buffer","Your contingency choice *",{}],
@@ -118,9 +118,17 @@ function areaControl(){
   return `<div class="area-row"><input type="text" id="square_footage_entry" inputmode="numeric" autocomplete="off" placeholder="e.g. 1,200 sq ft" aria-describedby="floor_area_unit_entered"><div class="unit-toggle" role="group" aria-label="Floor area unit"><button type="button" data-unit="sqft" aria-pressed="true">sq ft</button><button type="button" data-unit="sqm" aria-pressed="false">m²</button></div></div><input type="hidden" id="square_footage" name="square_footage"><input type="hidden" id="floor_area_unit_entered" name="floor_area_unit_entered" value="sqft">`;
 }
 const pair = (list) => list.map((value) => ({ value, label: value }));
+const moneyChoice = (list) => list.map((value) => ({ value, label: value === "Not sure" ? "Not sure" : "£" + Number(value).toLocaleString("en-GB") }));
 const CHOICES = {
   home_same_as_security: pair(["Yes", "No"]),
   second_charges: pair(["Yes", "No"]),
+  restrictions: pair(["Yes", "No"]),
+  first_charge_status: pair(CHARGE_STATUS),
+  legal_buffer: moneyChoice(["0", "2000", "4000", "Not sure"]),
+  contingency_buffer: moneyChoice(["0", "5000", "10000"]),
+  panel_solicitor_opt_in: pair(["Use the Posfin panel solicitor", "Use my own solicitor", "Not sure — discuss on call"]),
+  missed_payments: pair(["None", "One", "Two or more", "No mortgage during this period", "Not sure"]),
+  contact_pref: pair(O.contact_pref),
   bedrooms: pair(["1", "2", "3", "4", "5+"]),
   bathrooms: pair(["1", "2", "3", "4+"]),
   reception_rooms: pair(["0", "1", "2", "3+"]),
@@ -152,7 +160,7 @@ function paintChoice(id){
   });
 }
 function paintChoices(){
-  for (const id of ["home_same_as_security","second_charges","bedrooms","bathrooms","reception_rooms","garden","parking","parking_spaces","property_first_charge_status","property_tenure","timescale"]) paintChoice(id);
+  for (const id of ["home_same_as_security","second_charges","restrictions","first_charge_status","bedrooms","bathrooms","reception_rooms","garden","parking","parking_spaces","property_first_charge_status","property_tenure","timescale","legal_buffer","contingency_buffer","panel_solicitor_opt_in","missed_payments","contact_pref"]) paintChoice(id);
 }
 function bindChoices(){
   document.querySelectorAll(".choice-row input[type=radio]").forEach((radio) => {
@@ -162,6 +170,11 @@ function bindChoices(){
       if (!hidden || hidden.disabled) return;
       hidden.value = radio.value;
       hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      if (id === "legal_buffer") syncLegalHelp();
+      if (id === "panel_solicitor_opt_in") {
+        const line = document.getElementById("frSolicitorChosen");
+        if (line) line.textContent = hidden.value ? `Solicitor: ${hidden.value}` : "";
+      }
     });
   });
 }
@@ -174,10 +187,12 @@ $("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}">$
  st.f.map(([k,l,o])=>{ const f=F[k]; const cls=((o.full||f.t==="textarea"||f.t==="bool")?"full":"")+(o.test?" test-only hide":""); let inp;
   const why=o.why?`<p class="why">${esc(o.why)}</p>`:"";
   const labelFor=f.t==="date"?`${k}_day`:k;
+  if(k==="redemption_structure") return `<div class="full"><p class="why" id="redemption_note">Mandatory redemptions (second charges and arrears) are added on top of the amount you want to receive.</p><input type="hidden" id="redemption_structure" name="redemption_structure" value="Add on top of requested amount"></div>`;
   if(k==="bathrooms"||k==="reception_rooms"||k==="parking_spaces") return "";
   if(k==="bedrooms") return `<div class="full room-row"><div><p class="l" id="lbl_bedrooms">${esc(l)}</p>${choiceControl("bedrooms", CHOICES.bedrooms, true)}${why}<div class="err" id="e_bedrooms"></div></div><div><p class="l" id="lbl_bathrooms">Number of bathrooms</p>${choiceControl("bathrooms", CHOICES.bathrooms, true)}<div class="err" id="e_bathrooms"></div></div><div><p class="l" id="lbl_reception_rooms">Number of reception rooms</p>${choiceControl("reception_rooms", CHOICES.reception_rooms, true)}<div class="err" id="e_reception_rooms"></div></div></div>`;
   if(k==="parking") return `<div class="full"><p class="l" id="lbl_parking">Parking</p><div class="choice-stack"><p class="choice-kicker">Type</p>${choiceControl("parking", pair(["On street","Driveway","Garage"]), true)}<p class="choice-kicker" id="lbl_parking_spaces">Cars</p>${choiceControl("parking_spaces", pair(["1","2","3+"]), true)}</div><div class="err" id="e_parking"></div><div class="err" id="e_parking_spaces"></div></div>`;
-  if(CHOICES[k]){ const wide=["garden","property_first_charge_status","timescale","home_same_as_security"].includes(k); const compact=k!=="garden"&&k!=="property_first_charge_status"; return `<div class="${(wide?"full ":"")+cls}"><p class="l" id="lbl_${k}">${esc(l)}</p>${choiceControl(k, CHOICES[k], compact)}${why}<div class="err" id="e_${k}"></div></div>`; }
+  if(k==="legal_buffer") return `<div class="full"><p class="l" id="lbl_legal_buffer">${esc(l)}</p>${choiceControl("legal_buffer", CHOICES.legal_buffer, true)}<p class="why">£100 to £250 on account to open the file is typical, with the balance paid from the loan proceeds upon successful completion. Solicitor fees typically start from around £1,500. Our main panel firm for most deals is Ackroyds.</p><p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p><div class="err" id="e_legal_buffer"></div></div>`;
+  if(CHOICES[k]){ const wide=["garden","property_first_charge_status","first_charge_status","timescale","home_same_as_security","contingency_buffer","panel_solicitor_opt_in","missed_payments","contact_pref"].includes(k); const compact=!["garden","property_first_charge_status","first_charge_status"].includes(k); return `<div class="${(wide?"full ":"")+cls}"><p class="l" id="lbl_${k}">${esc(l)}</p>${choiceControl(k, CHOICES[k], compact)}${why}<div class="err" id="e_${k}"></div></div>`; }
   if(k==="purpose") inp=purposeStoryHtml();
   else if(k==="exit_plan") inp=exitStoryHtml();
   else if(k==="loan_amount") inp=loanControl();
@@ -187,7 +202,7 @@ $("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}">$
   else if(k==="square_footage") inp=areaControl();
   else if(k==="first_charge_lender") inp=lenderControl("first_charge_lender","first_charge_lender_other");
   else if(k==="second_charge_provider") inp=lenderControl("second_charge_provider","second_charge_lender_other");
-  else if(f.t==="select"){ const opts=k==="restrictions"?["Yes","No"]:(OPT[k]||[]); const preset=k==="property_style"?"Detached":k==="includes_farmland"?"No":""; inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}"${x===preset?" selected":""}>${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
+  else if(f.t==="select"){ const opts=OPT[k]||[]; const preset=k==="property_style"?"Detached":k==="includes_farmland"?"No":""; inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}"${x===preset?" selected":""}>${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
   else if(f.t==="textarea") inp=`${speechButtonHtml(k)}<textarea id="${k}" name="${k}" maxlength="${f.max}" placeholder="${esc(o.ph||"")}"></textarea>`;
   else if(f.t==="date") inp=dobControl(k);
   else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; const faces=k==="ai_call_consent"?teamFaces():""; return `<div class="${cls}">${faces}<label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
