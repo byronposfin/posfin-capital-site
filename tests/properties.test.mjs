@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validate } from '../lib/ff-schema.js';
 import { assetLiabilitySeed } from '../lib/ff-properties.js';
+import { createPropertyEditor } from '../lib/ff-properties-ui.js';
 
 test('the portfolio question stores a count and drops additional property details', () => {
   const input = {
@@ -22,6 +23,26 @@ test('the portfolio question stores a count and drops additional property detail
   const seed = assetLiabilitySeed(saved.clean);
   assert.equal(seed.properties.length, 1);
   assert.equal(seed.total_properties_owned, 8);
+});
+
+test('changing the portfolio dropdown replaces a resumed count above five', () => {
+  const options = ['', '0', '1', '2', '3', '4', '5'].map((value) => ({ value }));
+  const listeners = {};
+  const select = {
+    options,
+    value: '',
+    dataset: {},
+    addEventListener(type, fn) { listeners[type] = fn; },
+  };
+  const editor = createPropertyEditor({
+    innerHTML: '',
+    querySelector() { return select; },
+  });
+  editor.fill({ total_properties_owned: 8 });
+  assert.equal(editor.collect().total_properties_owned, '8');
+  select.value = '3';
+  listeners.change();
+  assert.equal(editor.collect().total_properties_owned, '3');
 });
 
 test('a blank portfolio count is not stored and a bad count is rejected', () => {

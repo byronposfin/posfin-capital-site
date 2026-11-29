@@ -1,6 +1,6 @@
 import {createLandJourney} from '/lib/ff-land-ui.js';
 import {isLand} from '/lib/ff-land.js';
-import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261129-frseq";
+import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261129-portfix";
 import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
 import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
