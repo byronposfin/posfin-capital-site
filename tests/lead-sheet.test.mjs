@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHEET_HEADERS, SHEET_SERVICE_ACCOUNT, appendLeadRow, drainSheet, sheetConfig, sheetCredentials, sheetRow, ukStamp } from '../lib/lead-sheet.js';
+import { FULL_HEADERS, SHEET_HEADERS, SHEET_SERVICE_ACCOUNT, appendLeadRow, drainSheet, sheetConfig, sheetCredentials, sheetHeaderMode, sheetRow, ukStamp } from '../lib/lead-sheet.js';
 
 const LEAD_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -52,6 +52,19 @@ test('a sheet row follows the Leads header and does not promise a rate', () => {
   assert.match(row[19], /Call after 10/);
   assert.equal(sheetRow(sample({ contact_consent: false, is_test: false, ai_call_consent: true, notes: '' }))[13], 'no');
   assert.doesNotMatch(row.join(' '), /%/);
+  const full = sheetRow(sample({
+    applicant_dob: '1980-04-02', tenure: 'Leasehold', lease_years: '82',
+    first_charge_status: 'Up to date', charges_redemptions: 'Add on top of requested amount',
+    legal_allowance: '2000', contingency: 'Not sure', front_runner: 'Yes',
+    solicitor_choice: 'Panel solicitor', lor_status: 'draft', lor_version: '1',
+  }), 'full');
+  assert.equal(sheetHeaderMode(FULL_HEADERS), 'full');
+  assert.equal(full.length, FULL_HEADERS.length);
+  assert.equal(full[20], '1980-04-02');
+  assert.equal(full[22], 'Leasehold');
+  assert.equal(full[30], 'draft');
+  assert.equal(full[31], '1');
+  assert.doesNotMatch(full.join(' '), /interest rate|\bapr\b|%/i);
 });
 
 test('append finds an existing lead id and refuses a header that is not the Leads tab', async () => {
@@ -59,14 +72,14 @@ test('append finds an existing lead id and refuses a header that is not the Lead
   const existing = await appendLeadRow({
     async get(range) {
       seen.push(range);
-      if (range.endsWith('A1:V1')) return [SHEET_HEADERS];
+      if (range.endsWith('A1:AF1')) return [SHEET_HEADERS];
       return [['Lead ID'], ['someone-else'], [LEAD_ID]];
     },
     async append() { throw Error('must not append'); },
   }, sample());
   assert.equal(existing.outcome, 'sent');
   assert.equal(existing.providerId, 'existing:Leads!B3');
-  assert.deepEqual(seen, ['Leads!A1:V1', 'Leads!B:B']);
+  assert.deepEqual(seen, ['Leads!A1:AF1', 'Leads!B:B']);
   const bad = await appendLeadRow({
     async get(range) { return range.endsWith('A1:V1') ? [['Old header']] : []; },
     async append() { throw Error('must not append'); },
@@ -96,7 +109,7 @@ test('the sheet sender stays off until its own flag is set, then appends once an
   const finished = [];
   const client = {
     async get(range) {
-      if (range.endsWith('A1:V1')) return [SHEET_HEADERS];
+      if (range.endsWith('A1:AF1')) return [SHEET_HEADERS];
       return [['Lead ID'], ...appended.map((row) => [row[1]])];
     },
     async append(values) { appended.push(values); return 'Leads!A2:T2'; },

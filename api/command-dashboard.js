@@ -17,6 +17,7 @@ import {
   writeMeetingProgress,
 } from '../lib/command-dashboard.js';
 import { meetingById, meetingsPayload, normaliseProgress, presentMeeting } from '../lib/meetings.js';
+import { adminMaySeeGrokUsage, loadGrokUsage } from '../lib/grok-usage.js';
 import { loadSeatUsage } from '../lib/seat-usage.js';
 import { renderCommandLogin, renderCommandMessage, renderCommandPage } from '../lib/command-page.js';
 import { audienceOf, loadRaceBundle, normaliseCaseRef, renderRaceCardDocument, renderRaceCardFragment, tabOf } from '../lib/race-card.js';
@@ -194,6 +195,17 @@ export async function handleCommandDashboard(req, res, deps = {}) {
         if (format === 'html') return sendHtml(res, mapped.status, renderRaceCardDocument({ ok: false, error: message, case_ref: caseRef, audience, tab }, { surface: 'command' }));
         if (format === 'fragment') return sendHtml(res, mapped.status, renderRaceCardFragment({ ok: false, error: message, case_ref: caseRef, audience, tab }, { surface: 'command', interactive: 'drawer' }));
         return sendJson(res, mapped.status, { error: message });
+      }
+    }
+
+    if (req.method === 'GET' && action === 'grok-usage') {
+      if (!adminMaySeeGrokUsage(actor)) {
+        return sendJson(res, 403, { error: 'Grok Bot usage is limited to the admin seat.' });
+      }
+      try {
+        return sendJson(res, 200, loadGrokUsage());
+      } catch {
+        return sendJson(res, 503, { error: 'The Grok Bot usage snapshot could not be read.' });
       }
     }
 

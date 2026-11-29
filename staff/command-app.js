@@ -27,6 +27,10 @@
     usage: null,
     usageError: "",
     usageRequest: null,
+    grok: null,
+    grokError: "",
+    grokRequest: null,
+    grokTimer: 0,
     saveNote: "",
     noteTimer: 0,
     noteMeetingId: "",
@@ -761,6 +765,105 @@
     return usageHtml(state.usage);
   }
 
+  function countdownText(iso, now) {
+    const target = Date.parse(iso || "");
+    if (!Number.isFinite(target)) return "";
+    const left = target - now;
+    if (left <= 0) return "The weekly limit has reset.";
+    const total = Math.floor(left / 1000);
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const unit = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const parts = [];
+    if (days) parts.push(unit(days, "day"));
+    parts.push(unit(hours, "hour"), unit(minutes, "minute"), unit(seconds, "second"));
+    return parts.join(", ");
+  }
+
+  function tickGrokCountdown() {
+    const node = document.getElementById("grok-countdown");
+    if (!node) return;
+    const next = countdownText(node.dataset.resetsAt, Date.now());
+    if (next) node.textContent = next;
+  }
+
+  function grokMeter(used) {
+    const value = Math.max(0, Math.min(100, Number(used) || 0));
+    return `<svg class="grok-meter" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Weekly usage limit ${esc(value)} percent used"><rect width="100" height="8" fill="#e6f7fb"></rect><rect width="${value}" height="8" fill="#00B4D8"></rect></svg>`;
+  }
+
+  function grokChart(view) {
+    const days = (view && view.days) || [];
+    if (!days.length) return `<p class="empty">No share trend is in this snapshot.</p>`;
+    const width = 420;
+    const height = 188;
+    const left = 8;
+    const right = 8;
+    const top = 22;
+    const plotBottom = 118;
+    const plotH = plotBottom - top;
+    const peak = Math.max(10, ...days.map((day) => Number(day.percent) || 0));
+    const axis = Math.ceil(peak / 10) * 10;
+    const group = (width - left - right) / days.length;
+    const barW = Math.min(36, group - 16);
+    let cols = "";
+    days.forEach((day, index) => {
+      const value = Math.max(0, Number(day.percent) || 0);
+      const barH = axis > 0 ? (value / axis) * plotH : 0;
+      const drawn = value > 0 ? Math.max(barH, 2) : 0;
+      const x = left + index * group + (group - barW) / 2;
+      const y = plotBottom - drawn;
+      const fill = day.so_far ? "#00B4D8" : "#0B1F3A";
+      const spoken = day.so_far ? `${day.percent_label} so far` : day.percent_label;
+      cols += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${drawn.toFixed(1)}" fill="${fill}"><title>${esc(day.label)} ${esc(spoken)}</title></rect>`;
+      cols += `<text x="${(x + barW / 2).toFixed(1)}" y="${Math.max(14, y - 6).toFixed(1)}" text-anchor="middle" fill="#142033" font-size="12" font-weight="700">${esc(day.percent_label)}</text>`;
+      cols += `<text x="${(x + barW / 2).toFixed(1)}" y="140" text-anchor="middle" fill="#142033" font-size="12">${esc(day.weekday || "")}</text>`;
+      cols += `<text x="${(x + barW / 2).toFixed(1)}" y="156" text-anchor="middle" fill="#5c6b7a" font-size="11">${esc(day.date_label || "")}</text>`;
+      if (day.so_far) cols += `<text x="${(x + barW / 2).toFixed(1)}" y="174" text-anchor="middle" fill="#007a94" font-size="11">so far</text>`;
+    });
+    const summary = days.map((day) => `${day.label} ${day.so_far ? `${day.percent_label} so far` : day.percent_label}`).join(", ");
+    return `<div class="grok-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(`${view.trend_label}. ${summary}`)}">${cols}</svg></div>`;
+  }
+
+  function grokHtml(view) {
+    const countdown = countdownText(view.resets_at, Date.now());
+    return `<header class="usage-head"><h2>Grok Bot usage</h2><p>Last updated ${esc(view.updated_label)}</p></header><div class="grok-top"><article class="card"><p class="meta">Plan</p><b>${esc(view.plan_name)}</b></article><article class="card"><h2>Weekly usage limit</h2><p class="grok-figure">${esc(view.used_label)} used</p>${grokMeter(view.used_percent)}<p>Remaining <strong>${esc(view.remaining_label)}</strong></p><p><strong>Resets ${esc(view.resets_label)}</strong></p><p class="grok-count" id="grok-countdown" role="timer" data-resets-at="${esc(view.resets_at)}">${esc(countdown)}</p></article><article class="card"><h2>On-demand</h2><p><span class="pill">${esc(view.on_demand_label)}</span></p></article></div><section><h2>${esc(view.trend_label)}</h2>${grokChart(view)}</section>`;
+  }
+
+  function grokView() {
+    if (document.body.dataset.admin !== "1") return `<article class="note">Grok Bot usage is limited to the admin seat.</article>`;
+    if (state.grokError) return `<article class="note">${esc(state.grokError)}</article>`;
+    if (!state.grok) return `<p>Loading Grok Bot usage…</p>`;
+    return grokHtml(state.grok);
+  }
+
+  function ensureGrok() {
+    if (document.body.dataset.admin !== "1") return null;
+    if (state.grok || state.grokRequest) return state.grokRequest;
+    state.grokRequest = (async () => {
+      const response = await fetch(`${DATA}?action=grok-usage`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        state.grokError = "Your sign-in has expired.";
+        state.grok = null;
+      } else if (response.status === 403) {
+        state.grokError = body.error || "Grok Bot usage is limited to the admin seat.";
+        state.grok = null;
+      } else if (!response.ok) {
+        state.grokError = body.error || "Grok Bot usage could not be loaded.";
+        state.grok = null;
+      } else {
+        state.grokError = "";
+        state.grok = body;
+      }
+      state.grokRequest = null;
+      if (state.tab === "grok") paint();
+    })();
+    return state.grokRequest;
+  }
+
   function ensureUsage() {
     if (state.usage || state.usageRequest) return state.usageRequest;
     state.usageRequest = (async () => {
@@ -782,7 +885,7 @@
     return state.usageRequest;
   }
 
-  const VIEWS = { overview, hub, pipeline, tasks, lenders, finance, files, meetings: meetingsView, usage: usageView };
+  const VIEWS = { overview, hub, pipeline, tasks, lenders, finance, files, meetings: meetingsView, usage: usageView, grok: grokView };
 
   function keepFocus(paint) {
     const active = document.activeElement;
@@ -800,6 +903,7 @@
     const nextMeeting = id === "meetings" ? (meetingId || "") : "";
     if (state.noteTimer && (id !== "meetings" || nextMeeting !== state.meetingId)) flushNoteSave();
     if (id === "finance" && document.body.dataset.finance !== "1") id = "overview";
+    if (id === "grok" && document.body.dataset.admin !== "1") id = "overview";
     if (!VIEWS[id]) id = "overview";
     if (id !== "pipeline") closeRace();
     state.tab = id;
@@ -821,9 +925,16 @@
     if (panel && tab) panel.setAttribute("aria-labelledby", tab.id);
     if (state.timer) clearInterval(state.timer);
     state.timer = 0;
+    if (state.grokTimer) clearInterval(state.grokTimer);
+    state.grokTimer = 0;
     if (id === "hub") state.timer = setInterval(refreshThread, 12000);
     if (id === "meetings") ensureMeetings();
     if (id === "usage") ensureUsage();
+    if (id === "grok") {
+      ensureGrok();
+      tickGrokCountdown();
+      state.grokTimer = setInterval(tickGrokCountdown, 1000);
+    }
   }
 
   function closeRace() {
@@ -856,6 +967,13 @@
       panel.innerHTML = usageView() + raceDrawer();
       const fresh = $("#fresh");
       if (fresh) fresh.textContent = state.usage && state.usage.as_of_label ? `Snapshot as of ${state.usage.as_of_label}` : "Seat usage";
+      return;
+    }
+    if (state.tab === "grok") {
+      panel.innerHTML = grokView();
+      const fresh = $("#fresh");
+      if (fresh) fresh.textContent = state.grok && state.grok.updated_label ? `Last updated ${state.grok.updated_label}` : "Grok Bot usage";
+      tickGrokCountdown();
       return;
     }
     if (!data) return;
@@ -893,6 +1011,10 @@
       }
       if (state.tab === "usage") {
         selectTab("usage", "");
+        return;
+      }
+      if (state.tab === "grok") {
+        selectTab("grok", "");
         return;
       }
       $("#panel").innerHTML = `<article class="note">${esc(body.error || "The dashboard could not be loaded.")}</article>`;

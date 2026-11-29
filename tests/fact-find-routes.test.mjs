@@ -90,7 +90,7 @@ test('one fact find file is served at both public routes', async () => {
   assert.doesNotMatch(js, /Apply now/i);
   assert.match(js, /Submit fact find/);
   assert.match(html, /Prefer to talk first\?/);
-  assert.match(html, /href="https:\/\/wa\.me\/447365587773\?/);
+  assert.match(html, /href="https:\/\/wa\.me\/447398554584\?/);
   assert.match(html, /href="tel:\+447365587773"/);
   assert.match(html, /07365 587773/);
   assert.match(html, /\.dob\{display:grid/);

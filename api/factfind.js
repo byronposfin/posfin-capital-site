@@ -14,6 +14,8 @@ import {isLand,belowMinimum} from '../lib/ff-land.js';
 //   FF_ALLOW_TEST_IN_PRODUCTION  optional "true"; without it the preview/test backend refuses to run on a production deployment
 //   FF_TEST_RUN      optional "true" (leads backend only): rows get reference TEST-WEB-xxxxxx and is_test=true.
 //                    Refused on a production deployment (VERCEL_ENV=production).
+//   META_CAPI_ACCESS_TOKEN       optional. Conversions API Lead after a real submit. Unset skips it.
+//   META_CAPI_TEST_EVENT_CODE    optional Meta test_event_code for that Lead.
 // Leads backend also sends p_meta: salted SHA-256 of IP and user agent (never raw), utm_*, broker tag (?b=bh|chris),
 // landing path, referrer host, consent text version and form version.
 import crypto from "node:crypto";
@@ -22,12 +24,19 @@ import { drainLeadOps } from "../lib/lead-ops.js";
 import { drainSheet } from "../lib/lead-sheet.js";
 import { isVerifyRequest, SYNTHETIC } from "../lib/verify-request.js";
 import { validate } from "../lib/ff-schema.js";
+import { applyStoredQuote, formatQuotePounds, priceNhf, quoteFrontRunner } from "../lib/ff-frontrunner-pricing.js";
+import { loanScenarios } from "../lib/ff-front-runner.js";
+import { canonicalProduct, FRONT_RUNNER_PRODUCT_NAMES } from "../lib/ff-frontrunner-staff.js";
 import { POSFIN_PHONE_DISPLAY } from "../lib/contact.js";
-import { looksLikeTestLead, referencePrefix, responseTestMode } from "../lib/ff-test-lead.js";
+import { looksLikeTestLead, markedTestJourney, referencePrefix, responseTestMode } from "../lib/ff-test-lead.js";
 import { buildBrokaSpine } from "../lib/broka-spine.js";
+import { safeMetaLeadFromRequest } from "../lib/meta-capi.js";
+import { propertyExtras, schedulePropertyEnrichment } from "../lib/property-enrichment-schedule.js";
+
+export const maxDuration = 60;
 
 export const VERSION = "uk-v005-land-v12";
-export const CONSENT_VERSION = "uk-consent-v2-2026-11-21"; // bump whenever the consent wording on /fact-find changes
+export const CONSENT_VERSION = "uk-consent-v3-2026-11-28"; // bump whenever the consent wording on /fact-find changes
 const BACKENDS = {
   leads:    { prefix: "web_lead_", ref: "POSFIN-WEB-",  test: false, meta: true, testRef: "TEST-WEB-" },
   preview:  { prefix: "ff_test_",  ref: "POSFIN-TEST-", test: true },
@@ -74,6 +83,7 @@ function publicLandAnswers(clean) {
   const copy = { ...clean };
   delete copy.applicant_dob;
   delete copy.applicant_2_dob;
+  delete copy.joint_owner_dob;
   return copy;
 }
 function stampSpine(clean) {
@@ -150,7 +160,7 @@ async function readBody(req) {
 }
 
 async function health(cfg) {
-  const out = { ok: true, service: "factfind", version: VERSION, backend: cfg.backendName, testMode: !!(cfg.backend && cfg.backend.test), testRun: !!cfg.testRun,
+  const out = { ok: true, service: "factfind", version: VERSION, backend: cfg.backendName, testMode: !!(cfg.backend && cfg.backend.test), testRun: !!cfg.testRun, showTestBanner: process.env.VERCEL_ENV !== "production",
     configured: cfg.ok, reason: cfg.reason, missing: cfg.missing, db: "skipped", fallback: FALLBACK };
   if (cfg.ok) {
     try {
@@ -163,10 +173,30 @@ async function health(cfg) {
   return out;
 }
 
+export function quotePayload(answers) {
+  const quoted = quoteFrontRunner(answers);
+  if (quoted && Number.isFinite(quoted.formulaGross)) {
+    return {
+      ok: true,
+      netLoan: formatQuotePounds(quoted.netLoan),
+      grossLoan: formatQuotePounds(quoted.grossLoan),
+      redemptions: formatQuotePounds(quoted.redemptions),
+      frontRunnerGrossPounds: Math.round(quoted.formulaGross),
+    };
+  }
+  const net = loanScenarios(answers, null).withFrontRunner.frontRunner;
+  const priced = Number.isFinite(net) && net > 0 ? priceNhf(net) : null;
+  if (!priced || !Number.isFinite(priced.gross)) return { ok: false };
+  return { ok: true, frontRunnerGrossPounds: Math.round(priced.gross) };
+}
+
 export default async function handler(req, res) {
   const cfg = readConfig();
   try {
     if (req.method === "GET") {
+      if (/[?&]staff=front-runner(?:&|$)/.test(String(req.url || ""))) {
+        return send(res, 200, { ok: true, products: FRONT_RUNNER_PRODUCT_NAMES });
+      }
       // Staff dashboard (/admin/leads) bootstrap: Supabase URL + PUBLISHABLE key only (public by design; RLS protects data).
       if (/[?&]client=admin(&|$)/.test(String(req.url || ""))) {
         if (!cfg.ok || cfg.backendName !== "leads") return send(res, 200, { ok: false, error: "admin_not_configured" });
@@ -179,12 +209,14 @@ export default async function handler(req, res) {
     }
     if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
     if (req.method !== "POST") return send(res, 405, { ok: false, error: "method_not_allowed" });
+    const body = await readBody(req);
+    const action = String(body.action || "");
+    if (action === "quote") return send(res, 200, quotePayload(body && body.answers));
     if (!cfg.ok) {
       // Loud server-side signal (names only, never values) so a misconfiguration cannot fail silently.
       console.error("factfind_not_configured", JSON.stringify({ reason: cfg.reason, missing: cfg.missing, backend: cfg.backendName }));
       return unavailable(res, "backend_not_configured", { reason: cfg.reason });
     }
-    const body = await readBody(req);
     const verified = isVerifyRequest(req);
     if (verified && cfg.backendName === "leads") cfg.testRun = true;
     if (verified && body.answers && typeof body.answers === "object") {
@@ -193,7 +225,13 @@ export default async function handler(req, res) {
       body.answers.phone = SYNTHETIC.phone;
       body.answers.ai_call_consent = false;
     }
-    const action = String(body.action || "");
+    if (action === "lizzie_call") {
+      const preview = process.env.VERCEL_ENV !== "production" || process.env.FF_TEST_RUN === "true" || !!cfg.testRun;
+      const broker = body.broker === "Chris" ? "Chris" : "Byron";
+      const accepted = body.accepted === true;
+      if (preview) console.info("lizzie_call_preview", JSON.stringify({ broker, later: Boolean(body.later), accepted, testMode: true, called: false, recorded: accepted ? ["name", "phone", "email"] : [] }));
+      return send(res, 200, { ok: true, called: false, testMode: preview, broker, accepted });
+    }
     if (!["save", "load", "submit"].includes(action)) return send(res, 400, { ok: false, error: "unknown_action" });
     const meta = cfg.backend.meta ? { p_meta: buildMeta(cfg, req, body) } : {};
 
@@ -204,6 +242,8 @@ export default async function handler(req, res) {
     if (action === "save") {
       const testMode = responseTestMode(cfg, body.answers);
       const parsed = validate(body.answers, false, !!cfg.backend.test);
+      rememberProduct(parsed.clean);
+      applyStoredQuote(parsed.clean);
       const clean = stampSpine(parsed.clean), errors = parsed.errors;
       if (errors._) return send(res, 400, { ok: false, error: "bad_input" });
       let code = normCode(body.code), isNew = false;
@@ -214,7 +254,8 @@ export default async function handler(req, res) {
       const row = rows && rows[0];
       if (!row) throw new BackendError("save_failed", 502);
       if (row.status !== "draft") return send(res, 409, { ok: false, error: "already_submitted", reference: row.reference, message: "This fact find has already been submitted." });
-      if (looksLikeTestLead(clean)) await markDeclaredTest(cfg, sha(code));
+      if (looksLikeTestLead(clean) || markedTestJourney(clean)) await markDeclaredTest(cfg, sha(code));
+      schedulePropertyEnrichment({ resumeHash: sha(code), reference: row.reference, answers: clean, extras: propertyExtras(body.answers), env: process.env });
       return send(res, 200, { ok: true, code: code.match(/.{4}/g).join("-"), isNew, reference: row.reference, step: row.step, savedAt: row.updated_at, testMode, fieldErrors: errors });
     }
     if (action === "load") {
@@ -230,11 +271,13 @@ export default async function handler(req, res) {
     if (!codeOk(code)) return send(res, 400, { ok: false, error: "bad_code" });
     const testMode = responseTestMode(cfg, body.answers);
     const parsed = validate(body.answers, true, !!cfg.backend.test);
+    rememberProduct(parsed.clean);
+    applyStoredQuote(parsed.clean);
     const clean = stampSpine(parsed.clean), errors = parsed.errors;
     if(isLand(clean)&&belowMinimum(clean))return send(res,422,{ok:false,error:"below_minimum",message:"Below minimum value",no_chase:true});
     if (Object.keys(errors).length) return send(res, 422, { ok: false, error: "validation", fieldErrors: errors, message: "Please check the highlighted answers." });
     await rpc(cfg, "save", { p_resume_hash: sha(code), p_reference: refPrefix(cfg, clean) + rand(6), p_step: 5, p_answers: clean, ...meta });
-    if (looksLikeTestLead(clean)) await markDeclaredTest(cfg, sha(code));
+    if (looksLikeTestLead(clean) || markedTestJourney(clean)) await markDeclaredTest(cfg, sha(code));
     const rows = await rpc(cfg, "submit", { p_resume_hash: sha(code), p_answers: clean, ...meta });
     const r = rows && rows[0];
     if (!r || r.status !== "submitted") throw new BackendError("submit_failed", 502);
@@ -247,6 +290,17 @@ export default async function handler(req, res) {
     } else alert = await previewSubmitAlert(cfg, r.reference);
     const emailAlert = await safeLeadEmail();
     const sheetAlert = await safeSheet();
+    // Same event_id the browser sends to fbq after this response. A miss must not fail the saved fact find.
+    // Declared TEST rows, FF_TEST_RUN, the preview backend, and the overnight synthetic check stay off the live pixel.
+    // A test_event_code still allows those rows into Meta's test view.
+    const testSubmission = verified || !!cfg.testRun || !!(cfg.backend && cfg.backend.test) || looksLikeTestLead(clean) || markedTestJourney(clean);
+    const testCode = String(process.env.META_CAPI_TEST_EVENT_CODE || "").trim();
+    await safeMetaLeadFromRequest({
+      env: process.env, fetchImpl: fetch, req, answers: clean,
+      metaLead: body && typeof body.meta_lead === "object" ? body.meta_lead : null,
+      skip: testSubmission && !/^[A-Za-z0-9_-]{1,64}$/.test(testCode),
+    });
+    schedulePropertyEnrichment({ resumeHash: sha(code), reference: r.reference, answers: clean, extras: propertyExtras(body.answers), env: process.env });
     return send(res, 200, { ok: true, reference: r.reference, submittedAt: r.submitted_at, testMode, alert, emailAlert, sheetAlert, ...(isLand(clean)?{answers:publicLandAnswers(clean),scorecard:clean.land_scorecard}:{}) });
   } catch (e) {
     const code = e instanceof BackendError ? e.code : "server_error";
@@ -258,6 +312,13 @@ export default async function handler(req, res) {
 }
 
 // A name or note containing TEST is still saved. Mark the row so live counts exclude it.
+function rememberProduct(clean) {
+  if (!clean) return clean;
+  const product = canonicalProduct(clean.front_runner_product);
+  if (product) clean.front_runner_product = product;
+  else delete clean.front_runner_product;
+  return clean;
+}
 async function markDeclaredTest(cfg, resumeHash) {
   const key = String(process.env.FF_ALERT_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   if (!key || !cfg.url || !/^[0-9a-f]{64}$/.test(resumeHash)) return;

@@ -3,6 +3,16 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/whatsapp",
+      "destination": "https://wa.me/447398554584?text=Hi%20Posfin%2C%20I%20have%20an%20enquiry",
+      "statusCode": 302
+    },
+    {
+      "source": "/wa",
+      "destination": "https://wa.me/447398554584?text=Hi%20Posfin%2C%20I%20have%20an%20enquiry",
+      "statusCode": 302
+    },
+    {
       "source": "/get-options",
       "destination": "/get-your-options",
       "permanent": false
@@ -50,6 +60,11 @@
     {
       "source": "/go/senior",
       "destination": "/senior-desk",
+      "permanent": false
+    },
+    {
+      "source": "/roy-kenny",
+      "destination": "/wirral-waters-response",
       "permanent": false
     }
   ],
@@ -127,6 +142,14 @@
       ]
     },
     {
+      "source": "/wirral-waters-response",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    },
+    {
       "source": "/staff/(.*)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
@@ -149,6 +172,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/wirral-waters-response", "destination": "/api/wirral-waters-response" },
     { "source": "/case/:token/file/:submission", "destination": "/api/case-file?token=:token&submission=:submission" },
     { "source": "/case/:token/submit", "destination": "/api/case-submit?token=:token" },
     { "source": "/case/:token/kyc", "destination": "/api/case-kyc?token=:token" },
@@ -166,6 +190,7 @@
     { "source": "/staff/cockpit/broka/:caseRef", "destination": "/api/broka-desk?case=:caseRef" },
     { "source": "/staff/cockpit/pipeline/race/:caseRef", "destination": "/api/staff-pipeline?race=:caseRef" },
     { "source": "/staff/cockpit/pipeline/eligibility/:caseRef", "destination": "/api/staff-pipeline?race=:caseRef&tab=eligibility" },
+    { "source": "/staff/cockpit/pipeline/demo", "destination": "/api/staff-pipeline?demo=1" },
     { "source": "/staff/cockpit/pipeline", "destination": "/api/staff-pipeline" },
     { "source": "/staff/cockpit/spine/:caseRef", "destination": "/api/staff-cockpit?spine=:caseRef" },
     { "source": "/staff/cockpit/seat/:seat", "destination": "/api/staff-seat?seat=:seat" },
@@ -222,6 +247,10 @@
     {
       "path": "/api/verify-forms",
       "schedule": "*/30 * * * *"
+    },
+    {
+      "path": "/api/property-enrichment-worker",
+      "schedule": "*/2 * * * *"
     }
   ]
 }

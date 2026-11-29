@@ -19,7 +19,7 @@ const BASE = {
   COCKPIT_PREVIEW_PASSWORD: 'preview-desk',
   EL_LOR_LIVE_SENDS: 'off',
 };
-const ON = { ...BASE, FEATURE_EL_LOR_DESK: 'on' };
+const ON = { ...BASE, FEATURE_EL_LOR_DESK: 'on', LEGACY_LOR_DESK: 'on' };
 
 function response() {
   const headers = {};
@@ -419,4 +419,23 @@ test('checker rejects a broken net release and live mode stays unwired without a
   assert.equal(live.ok, false);
   assert.equal(live.network, false);
   assert.equal(live.error, 'approval');
+});
+
+test('the old lender-copy LOR stays off unless LEGACY_LOR_DESK is on', async () => {
+  const store = createElLorStore();
+  const retired = await call(store, {
+    method: 'POST',
+    query: { case: 'TEST-LOR-BROKA-002' },
+    body: { action: 'generate-lor', seat: 'byron' },
+    env: { ...ON, LEGACY_LOR_DESK: '' },
+  });
+  assert.equal(retired.status, 410);
+  assert.match(retired.body, /Lending Options Report/);
+  assert.equal(store.documentsFor('TEST-LOR-BROKA-002').some((doc) => doc.doc_type === 'lender_pack'), false);
+  const viewed = await call(store, {
+    query: { case: 'TEST-LOR-BROKA-002', doc: 'lor' },
+    env: { ...ON, LEGACY_LOR_DESK: '' },
+  });
+  assert.equal(viewed.status, 410);
+  assert.match(viewed.body, /LEGACY_LOR_DESK=on/);
 });

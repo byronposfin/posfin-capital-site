@@ -43,7 +43,7 @@ const server = http.createServer(async (req, res) => {
   const elPath = url.pathname.match(/^\/staff\/cockpit\/el\/([^/]+)$/);
   const seatPath = url.pathname.match(/^\/staff\/cockpit\/seat\/([^/]+)$/);
   const livePath = url.pathname === '/staff/cockpit/live';
-  const pipelinePath = url.pathname === '/staff/cockpit/pipeline';
+  const pipelinePath = url.pathname === '/staff/cockpit/pipeline' || url.pathname === '/staff/cockpit/pipeline/demo';
   const pipelineRace = url.pathname.match(/^\/staff\/cockpit\/pipeline\/(?:race|eligibility)\/([^/]+)$/);
   const brokaJob = url.pathname === '/api/broka/jobs' || url.pathname === '/staff/cockpit/broka-jobs';
   if (url.pathname !== '/staff/cockpit' && !spinePath && !pipelinePath && !pipelineRace && !brokaPath && !brokaJob && !livePath && !elPath && !seatPath) {
@@ -67,6 +67,7 @@ const server = http.createServer(async (req, res) => {
     req.query.race = decodeURIComponent(pipelineRace[1]);
     if (url.pathname.includes('/eligibility/')) req.query.tab = req.query.tab || 'eligibility';
   }
+  if (url.pathname === '/staff/cockpit/pipeline/demo') req.query.demo = req.query.demo || '1';
   req.url = url.pathname + url.search;
   try {
     if (brokaJob) await brokaJobs(req, res);
