@@ -55,7 +55,7 @@ test('each fact-find step shows its page and continue or back scrolls to it', ()
   const cont = js.slice(js.indexOf('$("#next").addEventListener'), js.indexOf('$("#back").addEventListener'));
   assert.match(cont, /scrollStepIntoView\(\)/);
   assert.doesNotMatch(cont, /scrollTo\(\{top:0/);
-  const back = js.slice(js.indexOf('function goBack'), js.indexOf('const lizzieStepVisits'));
+  const back = js.slice(js.indexOf('function goBack'), js.indexOf('function setStatus'));
   assert.match(back, /scrollStepIntoView\(\)/);
   assert.doesNotMatch(back, /scrollTo\(\{top:0/);
   const saved = js.indexOf('Your scorecard is saved');

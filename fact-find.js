@@ -5,12 +5,12 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
 import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-summary";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, addressIsConfirmed, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-polish";
-import { EXIT_NOTE_HTML, LIZZIE_CALL_HTML, LIZZIE_IDLE_MS, LIZZIE_INTRO_HTML, bindStory, exitNoteShouldOpen, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-oneline";
+import { EXIT_NOTE_HTML, LIZZIE_INTRO_HTML, bindStory, exitNoteShouldOpen, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-no-ai-call";
 import { bindSpeech, speechButtonHtml } from "/lib/ff-speech.js?v=20261129-takehint";
 import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-frnet";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
-import * as S from "/lib/ff-schema.js?v=20261129-oneline";
+import * as S from "/lib/ff-schema.js?v=20261129-no-ai-call";
 import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketCap, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-minrepay";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
@@ -73,7 +73,6 @@ const STEPS = [
   ["credit_events_details","Please tell us briefly what happened and when *",{full:1}],
   ["missed_payments","Missed mortgage payments in the last 12 months",{}],
   ["contact_pref","Best time to contact you",{}],["notes","Anything else (optional)",{full:1}],
-  ["ai_call_consent","I'm happy for Lizzie, Posfin's AI assistant, to handle the initial call with me before arranging the call with Byron or Chris, our senior brokers.",{full:1}],
   ["contact_consent","I agree to be contacted by Posfin Capital about my fact find *",{full:1}]]}
 ];
 STEPS[1].f.push(...BRANCH_FIELDS.filter(f=>!f.retired).map(f=>[f.key,f.label,{full:1}]));
@@ -206,7 +205,7 @@ $("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}">$
   else if(f.t==="select"){ const opts=OPT[k]||[]; const preset=k==="property_style"?"Detached":k==="includes_farmland"?"No":""; inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}"${x===preset?" selected":""}>${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
   else if(f.t==="textarea") inp=`${speechButtonHtml(k, f.max === 1000 ? { hint: true } : undefined)}<textarea id="${k}" name="${k}" maxlength="${f.max}" placeholder="${esc(o.ph||"")}"></textarea>`;
   else if(f.t==="date") inp=dobControl(k);
-  else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; const faces=k==="ai_call_consent"?teamFaces():""; return `<div class="${cls}">${faces}<label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
+  else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; return `<div class="${cls}"><label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
   else { const ty=f.t==="email"?"email":f.t==="tel"?"tel":"text"; const im=(f.t==="money"||k==="lease_years_remaining")?' inputmode="numeric"':''; const upper=["first_charge_lender","second_charge_provider"].includes(k); const quiet=k==="security_address"; const ac=quiet?' autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"':(o.ac?` autocomplete="${esc(o.ac)}"`:' autocomplete="off"'); const fieldName=quiet?"posfin_sec_line":k; inp=`<input type="${ty}" id="${k}" name="${fieldName}"${im}${upper?' style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"':''} maxlength="${f.max||14}" placeholder="${esc(o.ph||"")}"${ac}>`; }
   const legalNote=k==="legal_buffer"?'<p class="why">£100 to £250 on account to open the file is typical, with the balance paid from the loan proceeds upon successful completion. Solicitor fees typically start from around £1,500. Our main panel firm for most deals is Ackroyds.</p><p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p>':(k==="exit_plan"?'<p class="why hide" id="exit_helper"></p>':"");
   return `<div class="${cls}"><label class="l" for="${labelFor}">${esc(l)}</label>${inp}${why}${legalNote}<div class="err" id="e_${k}"></div></div>`; }).join("")+`</div></section>`).join("");
@@ -322,9 +321,6 @@ document.getElementById("exit_headline")?.addEventListener("focusout", (event)=>
   maybeOpenExitNote(false);
 });
 mountLizzieVideo(document);
-document.body.insertAdjacentHTML("beforeend", LIZZIE_CALL_HTML);
-document.getElementById("lizzieCallYes")?.addEventListener("click", ()=>{ acceptLizzieCall(); });
-document.getElementById("lizzieCallNo")?.addEventListener("click", ()=>{ const root=document.getElementById("lizzieCall"); if(root) root.hidden=true; });
 function syncExpiry(){
   const hidden=document.getElementById("first_charge_expiry_month");
   const month=document.getElementById("first_charge_expiry_month_month");
@@ -1110,7 +1106,7 @@ function scrollStepIntoView(){
 }
 function show(i, opts){ const last=Math.max(0,STEPS.length-1); step=Math.max(0,Math.min(last,Number.isFinite(i)?i:0)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step)); paintPageIndicator();
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
-  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; setScorecardChrome(step>=4); syncBranches(); updateFinancialReview(); syncFrontRunner(); noteLizzieStep(step);
+  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; setScorecardChrome(step>=4); syncBranches(); updateFinancialReview(); syncFrontRunner();
   if(opts&&opts.fromPop) return;
   const marked=history.state&&Number.isInteger(history.state.ffStep)?history.state.ffStep:null;
   for(const op of stepHistoryOps(marked, step)) history[op.method==="replace"?"replaceState":"pushState"]({ffStep:op.step}, "", location.href);
@@ -1123,47 +1119,6 @@ window.addEventListener("popstate", (event)=>{
   show(next,{fromPop:true});
   if(step!==before) scrollStepIntoView();
 });
-const lizzieStepVisits={};
-let lizzieIdleTimer=0;
-function lizzieTyping(){
-  const el=document.activeElement;
-  if(!el) return false;
-  if(el.tagName==="TEXTAREA") return true;
-  if(el.tagName!=="INPUT") return false;
-  return ["text","email","tel","search","number","password"].includes(String(el.type||"text").toLowerCase());
-}
-function lizzieOffered(){
-  try{ return sessionStorage.getItem("posfin_lizzie_call")==="1"; }catch(e){ return false; }
-}
-function maybeLizzieCall(phone, opts){
-  if(!(opts && opts.allowFocused) && lizzieTyping()) return;
-  const number=phone||document.getElementById("phone")?.value||"";
-  if(!number || lizzieOffered()) return;
-  const root=document.getElementById("lizzieCall");
-  if(!root || root.hidden===false) return;
-  try{ sessionStorage.setItem("posfin_lizzie_call","1"); }catch(e){}
-  root.hidden=false;
-}
-function noteLizzieStep(i){
-  lizzieStepVisits[i]=(lizzieStepVisits[i]||0)+1;
-  if(lizzieStepVisits[i]>=3) maybeLizzieCall();
-}
-function armLizzieIdle(){
-  clearTimeout(lizzieIdleTimer);
-  lizzieIdleTimer=setTimeout(()=>maybeLizzieCall(undefined, {allowFocused:true}), LIZZIE_IDLE_MS);
-}
-async function acceptLizzieCall(){
-  const broker=/chris/i.test(new URLSearchParams(location.search).get("b")||"")?"Chris":"Byron";
-  const stamp=document.getElementById("lizzie_call_requested_at");
-  const who=document.getElementById("lizzie_call_broker");
-  if(stamp && !stamp.value) stamp.value=new Date().toISOString();
-  if(who) who.value=broker;
-  const root=document.getElementById("lizzieCall");
-  if(root) root.hidden=true;
-  try{
-    await api({action:"lizzie_call", broker, later:false, accepted:true, name:document.getElementById("full_name")?.value||"", phone:document.getElementById("phone")?.value||"", email:document.getElementById("email")?.value||""});
-  }catch(e){}
-}
 function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="status "+(c||""); }
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
 function showErr(errs){ clearErr(); const entries=Object.entries(errs||{}); const fieldLevel=entries.some(([k])=>/^prop_\d+_/.test(k)); let first=null, firstEl=null; for(const [k,m] of entries){ if(fieldLevel && k==="additional_properties") continue; const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad"); const group=el.type==="hidden"?el.parentElement?.querySelector(".choice-row"):null; if(group) group.classList.add("bad");} if(first===null && (el||e)){ first=k; firstEl=(el&&el.type==="hidden"?el.parentElement?.querySelector(".choice-row"):null)||el||e; } } if(firstEl && typeof firstEl.scrollIntoView==="function") firstEl.scrollIntoView({behavior:"smooth",block:"center"}); return first; }
@@ -1273,11 +1228,9 @@ async function submit(){
       if(!j.ok){ if(j.fieldErrors){ const k=showErr(j.fieldErrors); const si=stepForKey(k); if(si>=0) show(si); } setStatus(j.message||"Could not submit. Please check your answers.","bad"); return; }
       if(j.testMode||looksLikeTestLead(collect())) namedTest=true;
       if(!(testMode||namedTest)&&metaLead.marketing!==false) trackMetaLead(metaLead.event_id);
-      const phone=document.getElementById("phone")?.value||"";
       const summary=scorecardHtml(scenarioGross);
       $("#ff").innerHTML='<h2>Your scorecard is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p>'+summary+'<p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
       setScorecardChrome(true);
-      maybeLizzieCall(phone, {allowFocused:true});
       $("#submittedReference").textContent="Reference: "+j.reference+((testMode||namedTest)?" — test, excluded from live lead counts and alerts":"");
       paintTestBanner();
       window.scrollTo({top:0,behavior:"smooth"});
@@ -1313,7 +1266,7 @@ $("#resumeBtn").addEventListener("click",()=>resume($("#resumeCode").value));
 $("#linkOut").addEventListener("focus",e=>e.target.select());
 
 // init
-paintTestBanner(); show(0); armLizzieIdle(); document.addEventListener("input", armLizzieIdle, true); document.addEventListener("keydown", armLizzieIdle, true); await checkHealth(); $("#ff").inert=false;
+paintTestBanner(); show(0); await checkHealth(); $("#ff").inert=false;
 const q=new URLSearchParams(location.search);
 let storedResume="", navigation="navigate";
 try{ storedResume=sessionStorage.getItem("posfin_ff_resume")||""; }catch(e){}

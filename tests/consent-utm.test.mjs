@@ -6,8 +6,8 @@ import { CONSENT_VERSION, buildMeta } from '../api/factfind.js';
 test('every fact-find submit stores the consent version and the four ad UTMs', () => {
   const form = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
   assert.match(form, /contact_consent/);
-  assert.match(form, /ai_call_consent/);
-  assert.match(form, /I'm happy for Lizzie, Posfin's AI assistant, to handle the initial call with me before arranging the call with Byron or Chris, our senior brokers\./);
+  assert.doesNotMatch(form, /ai_call_consent/);
+  assert.doesNotMatch(form, /I'm happy for Lizzie, Posfin's AI assistant/);
   assert.match(form, /href="\/privacy-policy"/);
   for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) assert.match(form, new RegExp(key));
   const meta = buildMeta(
