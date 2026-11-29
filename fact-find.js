@@ -11,7 +11,7 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-oneline";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-redeem";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketCap, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-redeem";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
@@ -795,7 +795,7 @@ function syncFrontRunner(event){
     slider.disabled=!yes;
     if(available){
       const maximum=view.picture.maximum;
-      const cap=Math.max(0, Math.floor(Number(maximum)/5000)*5000);
+      const cap=pocketCap(maximum, view.redemptions);
       slider.min="0";
       slider.max=String(cap);
       slider.step="5000";
@@ -804,7 +804,7 @@ function syncFrontRunner(event){
       const picked=slider.dataset.pocketSet==="1" && Number.isFinite(current);
       const next=picked?Math.min(cap, Math.max(0, Math.round(current/5000)*5000)):0;
       slider.value=String(next);
-      slider.setAttribute("aria-valuemin", String(floor));
+      slider.setAttribute("aria-valuemin", "0");
       slider.setAttribute("aria-valuemax", slider.max);
       slider.setAttribute("aria-valuenow", slider.value);
       slider.setAttribute("aria-valuetext", pounds(Number(slider.value)));

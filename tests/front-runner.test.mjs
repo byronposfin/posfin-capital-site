@@ -10,7 +10,7 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  borrowerFrontRunnerCash, chosenPocket, defaultSlider, declaredRedemptions, frontRunnerAmount, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerFloor, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, frontRunnerWalk, fundsNeededLine, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, pocketHeadline, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, routeComparisonHtml, shouldOpenFrontRunnerIntro, cashFlowBlock, boostYesOption, boostNoOption, storeRaisedMainLoan, FRONT_RUNNER_TEASER,
+  borrowerFrontRunnerCash, chosenPocket, defaultSlider, declaredRedemptions, frontRunnerAmount, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerFloor, frontRunnerOfferLine, pocketCap, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, frontRunnerWalk, fundsNeededLine, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, pocketHeadline, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, routeComparisonHtml, shouldOpenFrontRunnerIntro, cashFlowBlock, boostYesOption, boostNoOption, storeRaisedMainLoan, FRONT_RUNNER_TEASER,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { BORROWER_TITLE, buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
@@ -866,6 +866,13 @@ test('Front Runner figures wait for the borrowing answers, then use one redempti
   assert.equal(frontRunnerAmount(5000, 0), 26000);
   assert.equal(frontRunnerAmount(45000, 0), 45000);
   assert.equal(frontRunnerAmount(45000, 30000), 75000);
+  const minimum = illustrate({ propertyValue: 400000, firstCharge: 100000, frontRunnerNet: 0, redemptions: 5000, netAsk: 200000 });
+  assert.equal(minimum.frontRunnerTotal, 26000);
+  assert.equal(minimum.starting, 26000);
+  assert.equal(minimum.cashToBorrower, 0);
+  assert.equal(pocketCap(100000, 45000), 55000);
+  assert.equal(pocketCap(100000, 0), 100000);
+  assert.equal(pocketCap(100000, 5000) + 5000 <= 100000, true);
   assert.match(frontRunnerOfferLine(0, 0), /£26,000 now \(the minimum\)/);
   assert.match(frontRunnerOfferLine(0, 0), /Nothing has been chosen for your pocket yet/);
   assert.doesNotMatch(frontRunnerOfferLine(0, 0), /in your pocket/);
