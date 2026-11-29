@@ -108,6 +108,15 @@ html,body{overflow-x:clip}
 .fr-days-kicker{display:block;margin:0 0 4px;font:700 12px/1.2 var(--sans);letter-spacing:.12em;color:#0A7383}
 .fr-days-line{display:block;font:600 18px/1.35 var(--sans);color:#071427}
 .fr-days-num{font:700 1.6em/1 var(--serif);letter-spacing:-.02em;color:#01BAB5}
+.loan-urgency{margin:10px 0 0;padding:8px 12px;border-left:3px solid #10131C;background:#F4F6F8;font:650 15px/1.35 var(--sans);color:#071427}
+.fr-selected{margin-top:12px;padding-top:10px;border-top:1px solid #E3F4F6}
+.fr-selected-label{margin:0 0 4px;font:700 13px/1.3 var(--sans);letter-spacing:.02em;color:#0A7383}
+.loan-scenario .fr-days-line{font-size:16px}
+.fr-pocket-headline{margin:4px 0 8px;color:#146C43}
+.fr-pocket-figure{display:block;font:700 clamp(40px,7vw,56px)/1 var(--serif);color:#146C43}
+.fr-pocket-headline .fr-days-line{font:600 20px/1.3 var(--sans);color:#146C43}
+.fr-pocket-headline .fr-days-num{color:#146C43}
+.fr-redeem-under{margin:0 0 14px;font:600 16px/1.4 var(--sans);color:#4F5F78}
 .fr-dialog-teal .fr-days-kicker{color:#e7fdff}
 .fr-dialog-teal .fr-days-line{color:#fff}
 .fr-dialog-teal .fr-days-num{color:#7af0ff}
@@ -204,9 +213,9 @@ html,body{overflow-x:clip}
 .lizzie-intro img,.lizzie-call-face{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #0FB8C9}
 .lizzie-hi{margin:0;font:700 20px/1.3 var(--serif);color:#071427}
 .lizzie-sub{margin:4px 0 0;color:#4F5F78;font-size:14px}
-.lizzie-call-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:8px}
-.lizzie-later{display:inline;margin:0;padding:0;border:0;background:none;color:#4F5F78;font:600 13px/1.4 var(--sans);text-decoration:underline;cursor:pointer}
-@media(max-width:640px){.lizzie-call-actions{flex-direction:column;align-items:flex-start;gap:12px}}
+.lizzie-call-actions{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;margin-top:16px}
+.lizzie-call-actions .btn{flex:1 1 180px}
+@media(max-width:640px){.lizzie-call-actions{flex-direction:column}}
 .story{grid-column:1/-1}
 .story-ask{margin:0 0 8px;font:650 18px/1.35 var(--serif);color:#071427}
 .story-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
@@ -303,7 +312,7 @@ html,body{overflow-x:clip}
   <p class="risk">YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT. Posfin Capital Limited is an authorised credit broker and not a lender. An enquiry is not an application or an offer of finance.</p>
 </main>
 <script type="importmap">
-{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-frnet","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261129-frseq","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261129-portfix","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-farmfollow","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-daysline","/lib/ff-story.js":"/lib/ff-story.js?v=20261129-callend","/lib/ff-address-picker.js":"/lib/ff-address-picker.js?v=20261129-polish","/lib/ff-choices.js":"/lib/ff-choices.js?v=20261129-exitsale","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
+{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-frnet","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261129-frseq","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261129-portfix","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-farmfollow","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-pockethead","/lib/ff-story.js":"/lib/ff-story.js?v=20261129-offer","/lib/ff-address-picker.js":"/lib/ff-address-picker.js?v=20261129-polish","/lib/ff-choices.js":"/lib/ff-choices.js?v=20261129-exitsale","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261129-daysline"></script>
+<script type="module" src="/fact-find.js?v=20261129-offer"></script>
 </body></html>

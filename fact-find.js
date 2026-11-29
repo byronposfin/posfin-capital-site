@@ -5,12 +5,12 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
 import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-summary";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, addressIsConfirmed, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-polish";
-import { LIZZIE_CALL_HTML, LIZZIE_INTRO_HTML, bindStory, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-callend";
+import { LIZZIE_CALL_HTML, LIZZIE_IDLE_MS, LIZZIE_INTRO_HTML, bindStory, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-offer";
 import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-frnet";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-farmfollow";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-daysline";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-pockethead";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
@@ -208,15 +208,8 @@ seedAddress();
 bindStory(document);
 mountLizzieVideo(document);
 document.body.insertAdjacentHTML("beforeend", LIZZIE_CALL_HTML);
-document.getElementById("lizzieCallContinue")?.addEventListener("click", ()=>{ const root=document.getElementById("lizzieCall"); if(root) root.hidden=true; });
-document.getElementById("lizzieLater")?.addEventListener("click", ()=>{ const form=document.getElementById("lizzieLaterForm"); if(form) form.hidden=false; });
-document.getElementById("lizzieLaterSave")?.addEventListener("click", async ()=>{
-  const when=document.getElementById("lizzie_call_later")?.value||"";
-  const broker=document.getElementById("lizzie_call_broker")?.value||"Byron";
-  try{ await api({action:"lizzie_call", broker, later:true, when}); }catch(e){}
-  const root=document.getElementById("lizzieCall");
-  if(root) root.hidden=true;
-});
+document.getElementById("lizzieCallYes")?.addEventListener("click", ()=>{ acceptLizzieCall(); });
+document.getElementById("lizzieCallNo")?.addEventListener("click", ()=>{ const root=document.getElementById("lizzieCall"); if(root) root.hidden=true; });
 function syncExpiry(){
   const hidden=document.getElementById("first_charge_expiry_month");
   const month=document.getElementById("first_charge_expiry_month_month");
@@ -679,6 +672,7 @@ function syncFrontRunner(){
       slider.setAttribute("aria-valuetext", pounds(Number(slider.value)));
     }
   }
+  paintPocketHeadline(view);
   const solicitorLine=document.getElementById("frSolicitorChosen");
   if(solicitorLine){
     const choice=document.getElementById("panel_solicitor_opt_in")?.value||"";
@@ -698,6 +692,24 @@ function syncFrontRunner(){
   paintFrontRunnerWalk(view.picture, sameQuote?quotedGross:null, available);
   if(available) scheduleFrontRunnerQuote();
   if(complete && step===4 && !block.classList.contains("hide")) openModal("frontRunnerIntro","posfin_ff_fr_intro");
+}
+function paintPocketHeadline(view){
+  const host=document.getElementById("frPocketHeadline");
+  if(!host) return;
+  const slider=document.getElementById("front_runner_amount");
+  const pocket=money(slider?.value);
+  const redemptions=Number.isFinite(view?.redemptions)?Math.round(view.redemptions):0;
+  const line=pocketHeadline(Number.isFinite(pocket)?pocket:0, redemptions);
+  const amount=document.getElementById("frPocketHeadlineAmount");
+  const phrase=document.getElementById("frPocketHeadlinePhrase");
+  const under=document.getElementById("frHeadlineRedemptions");
+  host.hidden=line.mode==="none";
+  if(amount) amount.textContent=line.mode==="none"?"":roundedPounds(line.amount);
+  if(phrase) phrase.textContent=line.phrase;
+  if(under){
+    under.hidden=!(line.redemptions>0);
+    under.textContent=line.redemptions>0?`Redemptions cleared separately: ${roundedPounds(line.redemptions)}`:"";
+  }
 }
 function walkKey(picture){
   return [picture?.redemptions, picture?.cashToBorrower, picture?.netLoan].join("|");
@@ -899,7 +911,7 @@ function mountFrontRunner(){
 }
 function show(i, opts){ step=Math.max(0,Math.min(4,Number.isFinite(i)?i:0)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
-  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; setScorecardChrome(step>=4); syncBranches(); updateFinancialReview(); syncFrontRunner();
+  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; setScorecardChrome(step>=4); syncBranches(); updateFinancialReview(); syncFrontRunner(); noteLizzieStep(step);
   if(opts&&opts.fromPop) return;
   const marked=history.state&&Number.isInteger(history.state.ffStep)?history.state.ffStep:null;
   for(const op of stepHistoryOps(marked, step)) history[op.method==="replace"?"replaceState":"pushState"]({ffStep:op.step}, "", location.href);
@@ -910,18 +922,46 @@ window.addEventListener("popstate", (event)=>{
   show(next,{fromPop:true});
   window.scrollTo({top:0,behavior:"smooth"});
 });
-async function maybeLizzieCall(phone){
+const lizzieStepVisits={};
+let lizzieIdleTimer=0;
+function lizzieTyping(){
+  const el=document.activeElement;
+  if(!el) return false;
+  if(el.tagName==="TEXTAREA") return true;
+  if(el.tagName!=="INPUT") return false;
+  return ["text","email","tel","search","number","password"].includes(String(el.type||"text").toLowerCase());
+}
+function lizzieOffered(){
+  try{ return sessionStorage.getItem("posfin_lizzie_call")==="1"; }catch(e){ return false; }
+}
+function maybeLizzieCall(phone, opts){
+  if(!(opts && opts.allowFocused) && lizzieTyping()) return;
   const number=phone||document.getElementById("phone")?.value||"";
-  if(!number) return;
-  try{ if(sessionStorage.getItem("posfin_lizzie_call")==="1") return; sessionStorage.setItem("posfin_lizzie_call","1"); }catch(e){}
+  if(!number || lizzieOffered()) return;
+  const root=document.getElementById("lizzieCall");
+  if(!root || root.hidden===false) return;
+  try{ sessionStorage.setItem("posfin_lizzie_call","1"); }catch(e){}
+  root.hidden=false;
+}
+function noteLizzieStep(i){
+  lizzieStepVisits[i]=(lizzieStepVisits[i]||0)+1;
+  if(lizzieStepVisits[i]>=3) maybeLizzieCall();
+}
+function armLizzieIdle(){
+  clearTimeout(lizzieIdleTimer);
+  lizzieIdleTimer=setTimeout(()=>maybeLizzieCall(undefined, {allowFocused:true}), LIZZIE_IDLE_MS);
+}
+async function acceptLizzieCall(){
   const broker=/chris/i.test(new URLSearchParams(location.search).get("b")||"")?"Chris":"Byron";
   const stamp=document.getElementById("lizzie_call_requested_at");
   const who=document.getElementById("lizzie_call_broker");
   if(stamp && !stamp.value) stamp.value=new Date().toISOString();
   if(who) who.value=broker;
   const root=document.getElementById("lizzieCall");
-  if(root) root.hidden=false;
-  try{ await api({action:"lizzie_call", broker, later:false}); }catch(e){}
+  if(root) root.hidden=true;
+  try{
+    await api({action:"lizzie_call", broker, later:false, accepted:true, name:document.getElementById("full_name")?.value||"", phone:document.getElementById("phone")?.value||"", email:document.getElementById("email")?.value||""});
+  }catch(e){}
 }
 function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="status "+(c||""); }
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
@@ -1036,7 +1076,7 @@ async function submit(){
       const summary=scorecardHtml(scenarioGross);
       $("#ff").innerHTML='<h2>Your scorecard is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p>'+summary+'<p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
       setScorecardChrome(true);
-      maybeLizzieCall(phone);
+      maybeLizzieCall(phone, {allowFocused:true});
       $("#submittedReference").textContent="Reference: "+j.reference+((testMode||namedTest)?" — test, excluded from live lead counts and alerts":"");
       paintTestBanner();
       window.scrollTo({top:0,behavior:"smooth"});
@@ -1071,7 +1111,7 @@ $("#resumeBtn").addEventListener("click",()=>resume($("#resumeCode").value));
 $("#linkOut").addEventListener("focus",e=>e.target.select());
 
 // init
-paintTestBanner(); show(0); await checkHealth(); $("#ff").inert=false;
+paintTestBanner(); show(0); armLizzieIdle(); document.addEventListener("input", armLizzieIdle, true); document.addEventListener("keydown", armLizzieIdle, true); await checkHealth(); $("#ff").inert=false;
 const q=new URLSearchParams(location.search);
 let storedResume="", navigation="navigate";
 try{ storedResume=sessionStorage.getItem("posfin_ff_resume")||""; }catch(e){}

@@ -10,7 +10,7 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  chosenPocket, defaultSlider, frontRunnerDiagramHtml, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, boostYesOption, boostNoOption, storeRaisedMainLoan,
+  chosenPocket, defaultSlider, frontRunnerDiagramHtml, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, fundsNeededLine, illustrate, illustrateFromAnswers, loanScenarios, mainLoanPaysLine, pocketHeadline, receiveBreakdownLine, reconcileFrontRunner, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, boostYesOption, boostNoOption, storeRaisedMainLoan,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { BORROWER_TITLE, buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
@@ -273,7 +273,14 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(client, /£1,560 on a regulated first charge loan/);
   assert.match(client, /deposit held on account by your solicitor/);
   assert.match(client, /offset against the solicitor&#39;s fees and comes back to you at completion/);
-  assert.doesNotMatch(client, /fr-days|3–5/);
+  assert.match(client, /id="frPocketHeadline"/);
+  assert.match(client, /id="frHeadlineRedemptions"/);
+  assert.doesNotMatch(client, /fr-days-kicker/);
+  assert.equal(pocketHeadline(20000, 45000).phrase, "paid out to you in");
+  assert.equal(pocketHeadline(20000, 45000).amount, 20000);
+  assert.equal(pocketHeadline(0, 45000).phrase, "of redemptions cleared in");
+  assert.equal(pocketHeadline(0, 45000).amount, 45000);
+  assert.equal(pocketHeadline(0, 0).mode, "none");
   assert.doesNotMatch(client, /more historic/);
   assert.match(client, /Indicative only\. All figures and details must be confirmed by the lender\./);
   assert.match(client, /class="btn btn-teal fr-how" id="openFrontRunnerDiagram"/);
@@ -565,6 +572,19 @@ test('the scorecard shows both loan scenarios at equal weight and keeps the orig
   assert.equal(loanScenarios(untouched, gross).withFrontRunner.raised, null);
   assert.equal(untouched.loan_amount, 200000);
   assert.doesNotMatch(open, /£220,854|Your choice|recommended/i);
+  const timed = { ...answers, timescale: "Within 2 weeks" };
+  const withTiming = renderLoanScenarios(timed, gross);
+  assert.equal(fundsNeededLine("Within 2 weeks"), "Funds needed within two weeks");
+  assert.match(withTiming, /class="loan-urgency">Funds needed within two weeks/);
+  assert.match(withTiming, /Optional Front Runner selected/);
+  assert.match(withTiming, /£65,000<\/strong> paid out now within <span class="fr-days-num">3–5<\/span> working days/);
+  const indexUrgency = withTiming.indexOf("loan-urgency");
+  const indexOptional = withTiming.indexOf("Optional Front Runner selected");
+  const indexMain = withTiming.indexOf("Main loan only");
+  assert.ok(indexMain < indexUrgency && indexUrgency < indexOptional);
+  const withoutFrontRunner = renderLoanScenarios({ ...timed, front_runner: "No" }, gross);
+  assert.match(withoutFrontRunner, /Funds needed within two weeks/);
+  assert.doesNotMatch(withoutFrontRunner, /Optional Front Runner selected|fr-days-num/);
   const css = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
   assert.match(css, /\.loan-scenarios\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
   const twoCol = css.indexOf(".loan-scenarios{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)");

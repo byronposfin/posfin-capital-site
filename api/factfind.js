@@ -228,8 +228,9 @@ export default async function handler(req, res) {
     if (action === "lizzie_call") {
       const preview = process.env.VERCEL_ENV !== "production" || process.env.FF_TEST_RUN === "true" || !!cfg.testRun;
       const broker = body.broker === "Chris" ? "Chris" : "Byron";
-      if (preview) console.info("lizzie_call_preview", JSON.stringify({ broker, later: Boolean(body.later), testMode: true, called: false }));
-      return send(res, 200, { ok: true, called: false, testMode: preview, broker });
+      const accepted = body.accepted === true;
+      if (preview) console.info("lizzie_call_preview", JSON.stringify({ broker, later: Boolean(body.later), accepted, testMode: true, called: false, recorded: accepted ? ["name", "phone", "email"] : [] }));
+      return send(res, 200, { ok: true, called: false, testMode: preview, broker, accepted });
     }
     if (!["save", "load", "submit"].includes(action)) return send(res, 400, { ok: false, error: "unknown_action" });
     const meta = cfg.backend.meta ? { p_meta: buildMeta(cfg, req, body) } : {};
