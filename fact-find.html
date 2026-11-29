@@ -99,12 +99,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500
 .unit-toggle{display:flex;border:1.5px solid #C9D3DF;border-radius:12px;overflow:hidden;flex:none}
 .unit-toggle button{min-height:50px;height:50px;padding:0 12px;border:0;background:#fff;font:600 14px var(--sans);color:var(--ink);cursor:pointer}
 .unit-toggle button[aria-pressed=true]{background:var(--navy-900);color:#fff}
+html[data-posfin-page="fact-find"] .unit-toggle button[aria-pressed=true]:not(:disabled){background:color-mix(in srgb, var(--brand-teal) 92%, var(--navy-950));color:#fff;box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--brand-teal) 92%, var(--navy-950))}
 .choice-row{display:flex;flex-wrap:wrap;gap:8px}
 .choice-row.compact .choice-btn{flex:1 1 0;min-width:0}
 .choice-btn{position:relative;flex:1 1 140px;min-width:140px;display:flex}
 .choice-btn input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 .choice-btn span{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 10px;border:1.5px solid #C9D3DF;border-radius:12px;background:#fff;font:700 15px/1.2 var(--sans);color:var(--ink);text-align:center;cursor:pointer}
 .choice-btn input:checked+span{background:var(--navy-900);color:#fff;border-color:var(--navy-900)}
+/* Selected fills mix --brand-teal with --navy-950. --brand-teal alone is 4.07:1 on white, under WCAG AA. */
+html[data-posfin-page="fact-find"] .choice-btn input:checked:not(:disabled)+span{background:color-mix(in srgb, var(--brand-teal) 92%, var(--navy-950));color:#fff;border-color:color-mix(in srgb, var(--brand-teal) 92%, var(--navy-950));box-shadow:0 0 0 3px rgba(15,184,201,.18)}
 .choice-btn input:focus-visible+span{outline:3px solid var(--teal-500);outline-offset:2px}
 .choice-row.bad .choice-btn span{border-color:var(--err)}
 .room-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
