@@ -114,7 +114,9 @@ test('an amount above the maximum is clamped before the gross loan is worked out
 test('client copy stays inside the compliance lines', () => {
   const copy = staticClientCopy().join('\n');
   assert.equal(INTRO_POPUP.title, 'You may qualify for a Front Runner product');
+  assert.equal(INTRO_POPUP.highlight, 'Paid out in three to five days.');
   assert.equal(INTRO_POPUP.body, 'Based on your answers, you may qualify for our Front Runner product. Front Runner is available up to 50% loan-to-value (LTV). Subject to status, valuation and lender criteria.');
+  assert.doesNotMatch(INTRO_POPUP.highlight + INTRO_POPUP.body, /\bmonth|term length|working days/i);
   assert.equal(INTRO_POPUP.button, 'Continue');
   assert.equal(SPEED_POPUP.title, 'How fast can Front Runner complete?');
   assert.equal(SPEED_POPUP.body, 'Typically 3 to 5 working days when everything is clean and there are no redemption delays. Redemptions are now much faster thanks to instant title downloads and our instant redemption chase.');
@@ -175,6 +177,8 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(intro, /role="dialog"/);
   assert.match(intro, /aria-modal="true"/);
   assert.match(intro, /Continue/);
+  assert.match(intro, /class="fr-speed"/);
+  assert.match(intro, /Paid out in three to five days\./);
   assert.match(speed, /fr-modal-teal/);
   assert.match(speed, /How fast can Front Runner complete/);
   assert.doesNotMatch(intro + speed, BANNED);
