@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validate } from '../lib/ff-schema.js';
 import { normaliseUkMobile } from '../lib/ff-uk.js';
-import { PINNED_SECOND_CHARGES, lenderGroups, loanAmountProblem, loanAmountSteps } from '../lib/ff-choices.js';
+import { PINNED_SECOND_CHARGES, canonicalSecondChargeName, lenderGroups, lenderNames, loanAmountProblem, loanAmountSteps } from '../lib/ff-choices.js';
 import { frontRunnerWalk, illustrate, reconcileFrontRunner } from '../lib/ff-front-runner.js';
 import { priceNhf } from '../lib/ff-frontrunner-pricing.js';
 
@@ -22,12 +22,29 @@ test('the amount the borrower wants to receive starts at £100,000 in £5,000 st
   assert.equal(validate({ loan_amount: 100000 }, false, false).errors.loan_amount, undefined);
 });
 
-test('page-four second-charge names keep HMRC and council tax pinned first', () => {
-  assert.deepEqual(PINNED_SECOND_CHARGES, ['HMRC', 'Council tax (borough council)']);
+test('second-charge lender options have no duplicates and save HMRC as HMRC charge', () => {
+  assert.deepEqual(PINNED_SECOND_CHARGES, ['HMRC charge', 'Council tax (borough council)']);
+  const names = lenderNames(true);
+  const keys = names.map((name) => name.toLowerCase().replace(/\s+/g, ' ').trim());
+  assert.equal(new Set(keys).size, keys.length);
+  for (const left of keys) {
+    for (const right of keys) {
+      if (left === right) continue;
+      assert.equal(right.startsWith(left + ' ') || right.startsWith(left + '('), false, `${left} duplicates ${right}`);
+    }
+  }
+  assert.equal(names.includes('HMRC'), false);
+  assert.equal(names.includes('HMRC charge'), true);
+  assert.equal(names.filter((name) => /council tax|local authority/i.test(name)).join('|'), 'Council tax (borough council)');
+  assert.equal(canonicalSecondChargeName('HMRC'), 'HMRC charge');
+  assert.equal(canonicalSecondChargeName('  hmrc '), 'HMRC charge');
+  assert.equal(canonicalSecondChargeName('Council tax'), 'Council tax (borough council)');
+  assert.equal(canonicalSecondChargeName('Local authority charge'), 'Council tax (borough council)');
+  const saved = validate({ second_charges: 'Yes', second_charge_lender: 'HMRC', second_charge_balance: 1000 }, false, false);
+  assert.equal(saved.clean.second_charge_lender, 'HMRC charge');
+  assert.equal(saved.clean.second_charge_provider, 'HMRC charge');
   const groups = lenderGroups(true);
-  assert.deepEqual(groups[0], ['Common second charges', ['HMRC', 'Council tax (borough council)']]);
-  assert.equal(groups[0][1][0], 'HMRC');
-  assert.equal(groups[0][1][1], 'Council tax (borough council)');
+  assert.deepEqual(groups[0][1], ['HMRC charge', 'Council tax (borough council)']);
 });
 
 test('a saved lead keeps one lender, a real phone, lease flag, home, AST and expiry', () => {
