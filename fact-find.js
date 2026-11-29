@@ -14,6 +14,7 @@ import * as S from "/lib/ff-schema.js?v=20261129-oneline";
 import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketCap, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-minrepay";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
+import { pageLabel, scrollMotion, stepScrollTop, topChromeOffset } from "/lib/ff-page.js?v=20261129-page";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -25,7 +26,7 @@ const CAL = "https://calendly.com/byron-hill/posfin-bridging-finance-consultatio
 let testMode = false;
 let showTestBanner = false;
 const STEPS = [
- {t:"About you", s:"Your contact details and who owns the property.", f:[
+ {t:"About you", name:"You", s:"Your contact details and who owns the property.", f:[
   ["full_name","Full name *",{ac:"off",ph:""}],["phone","Phone *",{ph:"07700 900000",ac:"tel"}],
   ["email","Email *",{ph:"name@example.com",full:1}],
   ["applicant_dob","Date of birth *",{full:1,why:"Day, month and year. Applicants need to be 18 or over."}],
@@ -33,7 +34,7 @@ const STEPS = [
   ["company_name","Company name (if a company owns it)",{full:1}],
   ["property_experience","Property experience *",{full:1,why:"Lenders use how many properties you have owned or developed."}],
   ["test_mode_ack","I understand this is a PREVIEW form and I am using made-up details only *",{full:1,test:1}]]},
- {t:"The property", s:"The security, its value and how it is used.", f:[
+ {t:"The property", name:"Property", s:"The security, its value and how it is used.", f:[
   ["residential_type","Residential type",{}],
   ["security_postcode","Security postcode *",{full:1,ph:"SW1A 1AA"}],["security_address","Security address (property being borrowed against)",{full:1,ph:"Building number and street"}],
   ["home_same_as_security","Is your home address the same as the security address above?",{full:1}],
@@ -49,11 +50,11 @@ const STEPS = [
   ["rental_status","Is the property let? *",{why:"Lenders need the monthly rent when the property is let. Choose Not let if nobody pays rent."}],
   ["ast_available","Do you have an AST (Assured Shorthold Tenancy) agreement in place or available?",{full:1,why:"It may be requested later, so please have it ready if you have one."}],
   ["rental_income_monthly","Monthly rental income *",{ph:"£1,200",why:"The rent received each month, in whole pounds."}]]},
- {t:"The loan", s:"Amount, purpose and how soon you need the funds.", f:[
+ {t:"The loan", name:"Loan", s:"Amount, purpose and how soon you need the funds.", f:[
   ["loan_amount","Amount you want to receive *",{ph:"£250,000",full:1,why:"This is the amount you want in your pocket. Mandatory redemptions are added on top. Minimum £100,000, in £5,000 steps."}],["loan_basis","What does this amount mean?",{full:1}],["purpose","Purpose *",{}],["timescale","When do you need the funds? *",{}],["charge_position","Charge position *",{full:1}],
   ["exit_plan","How will the loan be repaid? (your exit) *",{full:1}],
   ["exit_plan_other","Please describe how the loan will be repaid *",{full:1}]]},
- {t:"Existing borrowing", s:"Any mortgages or charges already in place.", f:[
+ {t:"Existing borrowing", name:"Existing borrowing", s:"Any mortgages or charges already in place.", f:[
   ["first_charge_lender","First-charge lender *",{full:1}],
   ["first_charge_balance","First-charge balance (excluding any arrears)",{ph:"£150,000",why:"Enter arrears separately below."}],
   ["first_charge_status","Mortgage payment status *",{}],
@@ -64,7 +65,7 @@ const STEPS = [
   ["restrictions","Any title restrictions? *",{}],
   ["restriction_details","Please describe the restriction",{full:1}],
   ["redemption_structure","Mandatory redemptions",{full:1}]]},
- {t:"Credit & consent", s:"Your credit profile and the best time to contact you.", f:[
+ {t:"Credit & consent", name:"Credit & consent", s:"Your credit profile and the best time to contact you.", f:[
   ["legal_buffer","Your legal allowance choice *",{}],
   ["contingency_buffer","Your contingency choice *",{}],
   ["panel_solicitor_opt_in","Solicitor preference *",{full:1}],
@@ -1078,18 +1079,49 @@ function mountFrontRunner(){
   document.getElementById("declared")?.addEventListener("change", onDeclaredChange);
   loadStaffProducts();
 }
-function show(i, opts){ step=Math.max(0,Math.min(4,Number.isFinite(i)?i:0)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
+function paintPageIndicator(){
+  let el=document.getElementById("pageIndicator");
+  if(!el){
+    el=document.createElement("p");
+    el.id="pageIndicator";
+    el.className="page-indicator";
+    el.setAttribute("aria-live","polite");
+    el.setAttribute("aria-atomic","true");
+  }
+  const section=document.querySelector(`.step[data-i="${step}"]`);
+  if(section && el.parentNode!==section) section.prepend(el);
+  const label=pageLabel(step, STEPS);
+  if(el.textContent!==label) el.textContent=label;
+}
+function scrollStepIntoView(){
+  const el=document.getElementById("pageIndicator");
+  if(!el || typeof el.getBoundingClientRect!=="function") return;
+  const boxes=[];
+  document.querySelectorAll("header, .testbar").forEach(node=>{
+    if(node.classList.contains("hide") || node.hidden) return;
+    const style=getComputedStyle(node);
+    const rect=node.getBoundingClientRect();
+    boxes.push({position:style.position, top:rect.top, bottom:rect.bottom});
+  });
+  let reduced=false;
+  try{ reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){ reduced=false; }
+  const top=stepScrollTop({indicatorTop:el.getBoundingClientRect().top, scrollY:window.scrollY||window.pageYOffset||0, chrome:topChromeOffset(boxes), gap:12});
+  window.scrollTo({top, left:0, behavior:scrollMotion(reduced)});
+}
+function show(i, opts){ const last=Math.max(0,STEPS.length-1); step=Math.max(0,Math.min(last,Number.isFinite(i)?i:0)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step)); paintPageIndicator();
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
   $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; setScorecardChrome(step>=4); syncBranches(); updateFinancialReview(); syncFrontRunner(); noteLizzieStep(step);
   if(opts&&opts.fromPop) return;
   const marked=history.state&&Number.isInteger(history.state.ffStep)?history.state.ffStep:null;
   for(const op of stepHistoryOps(marked, step)) history[op.method==="replace"?"replaceState":"pushState"]({ffStep:op.step}, "", location.href);
 }
-function goBack(){ clearErr(); if(step<=0) return; if(history.state&&history.state.ffStep===step) history.back(); else show(step-1); }
+try{ if("scrollRestoration" in history) history.scrollRestoration="manual"; }catch(e){}
+function goBack(){ clearErr(); if(step<=0) return; if(history.state&&history.state.ffStep===step) history.back(); else { show(step-1); scrollStepIntoView(); } }
 window.addEventListener("popstate", (event)=>{
   const next=event.state&&Number.isInteger(event.state.ffStep)?event.state.ffStep:0;
+  const before=step;
   show(next,{fromPop:true});
-  window.scrollTo({top:0,behavior:"smooth"});
+  if(step!==before) scrollStepIntoView();
 });
 const lizzieStepVisits={};
 let lizzieIdleTimer=0;
@@ -1269,9 +1301,10 @@ $("#next").addEventListener("click",async()=>{
   nextBusy=true;
   const btn=$("#next");
   btn.disabled=true; btn.textContent="Saving…";
+  const before=step;
   try{ const ok=await save(true); if(ok!==false) show(step+1); }
   finally{ nextBusy=false; if($("#next")){ $("#next").disabled=false; if($("#next").textContent==="Saving…") $("#next").textContent=step===4?"Submit fact find":"Continue"; } }
-  window.scrollTo({top:0,behavior:"smooth"});
+  if(step!==before) scrollStepIntoView();
 });
 $("#back").addEventListener("click", goBack);
 $("#steps").addEventListener("click", (event)=>{ if(event.target.closest("[data-step-back]")) goBack(); });
