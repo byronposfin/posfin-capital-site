@@ -190,7 +190,9 @@ html,body{overflow-x:clip}
 .lizzie-intro img,.lizzie-call-face{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #0FB8C9}
 .lizzie-hi{margin:0;font:700 20px/1.3 var(--serif);color:#071427}
 .lizzie-sub{margin:4px 0 0;color:#4F5F78;font-size:14px}
-.lizzie-later{display:inline;margin:8px 0 0;padding:0;border:0;background:none;color:#4F5F78;font:600 13px/1.4 var(--sans);text-decoration:underline;cursor:pointer}
+.lizzie-call-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:8px}
+.lizzie-later{display:inline;margin:0;padding:0;border:0;background:none;color:#4F5F78;font:600 13px/1.4 var(--sans);text-decoration:underline;cursor:pointer}
+@media(max-width:640px){.lizzie-call-actions{flex-direction:column;align-items:flex-start;gap:12px}}
 .story{grid-column:1/-1}
 .story-ask{margin:0 0 8px;font:650 18px/1.35 var(--serif);color:#071427}
 .story-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
@@ -287,7 +289,7 @@ html,body{overflow-x:clip}
   <p class="risk">YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT. Posfin Capital Limited is an authorised credit broker and not a lender. An enquiry is not an application or an offer of finance.</p>
 </main>
 <script type="importmap">
-{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-frnet","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261129-frseq","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261129-portfix","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-farmfollow","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-frchoice","/lib/ff-story.js":"/lib/ff-story.js?v=20261129-review","/lib/ff-address-picker.js":"/lib/ff-address-picker.js?v=20261129-polish","/lib/ff-choices.js":"/lib/ff-choices.js?v=20261129-exitsale","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
+{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-frnet","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261129-frseq","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261129-portfix","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-farmfollow","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-frchoice","/lib/ff-story.js":"/lib/ff-story.js?v=20261129-callend","/lib/ff-address-picker.js":"/lib/ff-address-picker.js?v=20261129-polish","/lib/ff-choices.js":"/lib/ff-choices.js?v=20261129-exitsale","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261129-review"></script>
+<script type="module" src="/fact-find.js?v=20261129-callend"></script>
 </body></html>

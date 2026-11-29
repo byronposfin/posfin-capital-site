@@ -5,7 +5,7 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
 import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-summary";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, addressIsConfirmed, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-polish";
-import { LIZZIE_CALL_HTML, LIZZIE_INTRO_HTML, bindStory, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-review";
+import { LIZZIE_CALL_HTML, LIZZIE_INTRO_HTML, bindStory, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-callend";
 import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-frnet";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
@@ -207,7 +207,7 @@ $("#security_address")?.addEventListener("change", ()=>{
 seedAddress();
 bindStory(document);
 mountLizzieVideo(document);
-$("#ff").insertAdjacentHTML("beforeend", LIZZIE_CALL_HTML);
+document.body.insertAdjacentHTML("beforeend", LIZZIE_CALL_HTML);
 document.getElementById("lizzieCallContinue")?.addEventListener("click", ()=>{ const root=document.getElementById("lizzieCall"); if(root) root.hidden=true; });
 document.getElementById("lizzieLater")?.addEventListener("click", ()=>{ const form=document.getElementById("lizzieLaterForm"); if(form) form.hidden=false; });
 document.getElementById("lizzieLaterSave")?.addEventListener("click", async ()=>{
@@ -902,9 +902,9 @@ window.addEventListener("popstate", (event)=>{
   show(next,{fromPop:true});
   window.scrollTo({top:0,behavior:"smooth"});
 });
-async function maybeLizzieCall(){
-  const phone=document.getElementById("phone")?.value||"";
-  if(!phone) return;
+async function maybeLizzieCall(phone){
+  const number=phone||document.getElementById("phone")?.value||"";
+  if(!number) return;
   try{ if(sessionStorage.getItem("posfin_lizzie_call")==="1") return; sessionStorage.setItem("posfin_lizzie_call","1"); }catch(e){}
   const broker=/chris/i.test(new URLSearchParams(location.search).get("b")||"")?"Chris":"Byron";
   const stamp=document.getElementById("lizzie_call_requested_at");
@@ -1024,9 +1024,11 @@ async function submit(){
       if(!j.ok){ if(j.fieldErrors){ const k=showErr(j.fieldErrors); const si=stepForKey(k); if(si>=0) show(si); } setStatus(j.message||"Could not submit. Please check your answers.","bad"); return; }
       if(j.testMode||looksLikeTestLead(collect())) namedTest=true;
       if(!(testMode||namedTest)&&metaLead.marketing!==false) trackMetaLead(metaLead.event_id);
+      const phone=document.getElementById("phone")?.value||"";
       const summary=scorecardHtml(scenarioGross);
       $("#ff").innerHTML='<h2>Your scorecard is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p>'+summary+'<p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
       setScorecardChrome(true);
+      maybeLizzieCall(phone);
       $("#submittedReference").textContent="Reference: "+j.reference+((testMode||namedTest)?" — test, excluded from live lead counts and alerts":"");
       paintTestBanner();
       window.scrollTo({top:0,behavior:"smooth"});
@@ -1050,7 +1052,7 @@ $("#next").addEventListener("click",async()=>{
   nextBusy=true;
   const btn=$("#next");
   btn.disabled=true; btn.textContent="Saving…";
-  try{ const leaving=step; const ok=await save(true); if(ok!==false){ show(step+1); if(leaving===0) maybeLizzieCall(); } }
+  try{ const ok=await save(true); if(ok!==false) show(step+1); }
   finally{ nextBusy=false; if($("#next")){ $("#next").disabled=false; if($("#next").textContent==="Saving…") $("#next").textContent=step===4?"Submit fact find":"Continue"; } }
   window.scrollTo({top:0,behavior:"smooth"});
 });

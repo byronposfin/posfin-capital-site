@@ -77,7 +77,15 @@ test("a chosen address is confirmed once, and the Front Runner hero keeps typica
   assert.equal(LIZZIE_CALL_LINE, "I'm just going to call you now on your phone.");
   assert.equal(LIZZIE_LATER_LINE, "Not a good time? Call me later");
   assert.match(LIZZIE_CALL_HTML, /id="lizzieCallContinue"/);
+  assert.match(LIZZIE_CALL_HTML, /class="lizzie-call-actions"/);
   assert.match(form, /lizzieCallContinue/);
+  assert.doesNotMatch(form, /leaving===0\) maybeLizzieCall/);
+  const savedAt = form.indexOf("Your scorecard is saved");
+  const callAt = form.indexOf("maybeLizzieCall(phone);", savedAt);
+  assert.ok(savedAt > 0 && callAt > savedAt, "the call notice opens after the scorecard is saved");
+  const page = readFileSync(new URL("../fact-find.html", import.meta.url), "utf8");
+  assert.match(page, /\.lizzie-call-actions\{[^}]*gap:12px 18px/);
+  assert.match(page, /max-width:640px\)\{\.lizzie-call-actions\{flex-direction:column/);
   assert.match(form, /activeElement===slider\) slider\.dataset\.pocketSet="1"/);
   assert.equal(applyChip("purpose", "Refinance / repay existing lender", "Refinance").headline, "Refinance");
   assert.equal(applyChip("exit", "Other", "Something else").headline, "Something else");
