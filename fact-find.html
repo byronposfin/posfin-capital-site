@@ -101,6 +101,34 @@ html,body{overflow-x:clip}
 .fr-max{margin:4px 0 0;font:700 13px/1.3 var(--sans);letter-spacing:.02em;color:#086272}
 .fr-results{margin:16px 0;padding:14px;border-radius:18px;background:linear-gradient(155deg,#042e36 0%,#0A7383 58%,#128fa0 100%);border:1px solid rgba(47,214,238,.45)}
 .fr-results:empty{display:none;margin:0;padding:0;border:0;background:none}
+.fr-diagram{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
+.fr-bubble{flex:1 1 180px;border-radius:18px;padding:14px}
+.fr-bubble-fr{background:#F4FBFB;border:1px solid rgba(15,184,201,.55)}
+.fr-bubble-main{background:#fff;border:1px solid #E3DCCB}
+.fr-bubble strong{font:700 26px/1.1 var(--serif);color:#071427}
+.fr-arrow{font-size:32px;color:#0A7383}
+.fr-walk{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.fr-step{display:grid;grid-template-columns:28px 1fr auto;gap:8px 10px;align-items:center;padding:10px 12px;border-radius:14px}
+.fr-step>span:first-child{font:700 13px/1 var(--mono);color:#086272}
+.fr-step>span:nth-child(2){font-weight:650}
+.fr-step strong{font:700 20px/1.1 var(--serif)}
+.fr-step small{grid-column:2/-1;color:#4F5F78;font-size:13px}
+.fr-step.fr-runner{background:#F4FBFB;border:1px solid rgba(15,184,201,.5)}
+.fr-step.fr-main{background:#fff;border:1px solid #E3DCCB}
+.fr-step.fr-total{background:#071427;color:#fff}
+.fr-step.fr-total small{color:#D7E4EA}
+.fr-step.fr-choice{grid-template-columns:28px 1fr;background:#F7F4EA;border:1px solid #E3DCCB}
+.fr-step .fr-slider-card{grid-column:2/-1}
+.fr-step.fr-choice .chk{margin-top:8px}
+.address-popout{position:fixed;z-index:200;display:flex;flex-direction:column;max-height:60vh;background:#fff;border:1.5px solid #C9D3DF;border-radius:16px;box-shadow:0 24px 48px -24px rgba(11,31,58,.55);overflow:hidden}
+.address-popout[hidden]{display:none !important}
+.address-popout-filter{width:100%;border:0;border-bottom:1px solid #E3DCCB;border-radius:0;min-height:48px}
+.address-popout-list{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;max-height:60vh}
+.address-popout-list button{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #F1EBE0;min-height:48px;padding:12px 14px;font:16px/1.35 var(--sans);color:var(--ink);cursor:pointer}
+.address-popout-list button[aria-selected=true],.address-popout-list button:hover{background:#F2FBFC}
+.address-popout-empty{margin:0;padding:12px 14px;color:var(--muted)}
+.address-popout.is-sheet{left:8px;right:8px;width:auto;border-radius:18px}
+.address-choices-label,#addressChoices{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .fr-figures{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fr-figure{background:rgba(255,255,255,.12);color:#fff;border-radius:14px;padding:12px 14px}
 .fr-figure span{display:block;font:700 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase}
@@ -206,7 +234,7 @@ html,body{overflow-x:clip}
   <p class="risk">YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT. Posfin Capital Limited is an authorised credit broker and not a lender. An enquiry is not an application or an offer of finance.</p>
 </main>
 <script type="importmap">
-{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261128-checklist","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-checklist","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-checklist","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261128-frontrunner","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-feefloor","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
+{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261128-checklist","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261128-checklist","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261128-checklist","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-frplain","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-frplain","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261129-feefloor"></script>
+<script type="module" src="/fact-find.js?v=20261129-frplain"></script>
 </body></html>

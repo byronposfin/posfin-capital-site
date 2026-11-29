@@ -213,6 +213,7 @@ export default async function handler(req, res) {
         netLoan: formatQuotePounds(quoted.netLoan),
         grossLoan: formatQuotePounds(quoted.grossLoan),
         redemptions: formatQuotePounds(quoted.redemptions),
+        frontRunnerGrossPounds: Math.round(quoted.formulaGross),
       });
     }
     if (!["save", "load", "submit"].includes(action)) return send(res, 400, { ok: false, error: "unknown_action" });

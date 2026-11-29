@@ -8,7 +8,7 @@ import {
   BUSINESS_USE_CHECKBOX, BUSINESS_USE_INFO, DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE,
   DISCUSSED_WITH_OPTIONS, ELIGIBILITY_LINE, INDICATIVE_LINE, INTRO_POPUP, LENDER_CONFIRMATION,
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
-  clientResultLines, defaultSlider, frontRunnerSectionHtml, illustrate,
+  clientResultLines, defaultSlider, frontRunnerSectionHtml, frontRunnerWalk, illustrate,
   introModalHtml, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { buildLorModel, checkLorText } from '../lib/lor-report.js';
@@ -58,10 +58,11 @@ test('slider max keeps the first charge plus the amount at or under 50% LTV', ()
   assert.equal(sliderMax(200000, 95000), 0);
   assert.equal(sliderMax(401000, 0), 200000);
   assert.equal(sliderMax(null, 0), 0);
-  assert.equal(defaultSlider(100000), 50000);
-  assert.equal(defaultSlider(26000), 26000);
+  assert.equal(defaultSlider(100000), 0);
+  assert.equal(defaultSlider(26000), 0);
   for (const amount of TYPICAL_FRONT_RUNNER_AMOUNTS) assert.equal(sliderAllows(amount, 100000), true);
-  assert.equal(sliderAllows(SLIDER_MIN - 1000, 100000), false);
+  assert.equal(sliderAllows(-1000, 100000), false);
+  assert.equal(sliderAllows(0, 100000), true);
   assert.equal(sliderAllows(100500, 100000), false);
 });
 
@@ -81,15 +82,23 @@ test('illustration uses the example numbers and only three client figures', () =
   assert.equal(picture.laterNet, 150000);
   assert.equal(picture.ltv, 37.5);
   assert.equal(picture.maximum, 100000);
-  const lines = clientResultLines({ ...picture, gross: 234494.25 });
-  assert.deepEqual(lines, [
-    'Net loan: £200,000',
-    'Gross loan: £234,494.25',
-    'Mandatory redemptions total: £45,000',
-  ]);
-  assert.equal(lines.length, 3);
+  const lines = clientResultLines(picture);
+  assert.match(lines[0], /Front Runner £95,000 net repays as To confirm gross/);
+  assert.doesNotMatch(lines.join('\n'), /premium|£234,494|\.25|%/i);
   assert.doesNotMatch(lines.join('\n'), BANNED);
-  assert.doesNotMatch(lines.join('\n'), /Legal allowance|Contingency|broker|Premium/);
+  const pocketExample = illustrate({
+    propertyValue: 400000, firstCharge: 100000, frontRunnerNet: 10000,
+    redemptions: 45000, netAsk: 200000, legalAllowance: 0, contingency: 0,
+  });
+  assert.equal(pocketExample.cashToBorrower, 10000);
+  assert.equal(pocketExample.frontRunnerTotal, 55000);
+  assert.equal(pocketExample.frontRunnerTotal >= pocketExample.redemptions, true);
+  const below = illustrate({
+    propertyValue: 400000, firstCharge: 100000, frontRunnerNet: -5000,
+    redemptions: 45000, netAsk: 200000, legalAllowance: 0, contingency: 0,
+  });
+  assert.equal(below.cashToBorrower, 0);
+  assert.equal(below.frontRunnerTotal, 45000);
 });
 
 test('an amount above the maximum is clamped before the gross loan is worked out', () => {
@@ -124,7 +133,12 @@ test('client copy stays inside the compliance lines', () => {
   assert.doesNotMatch(source, /KPC|Broka|12%|interest rate|FCA authorised/i);
   const pricing = readFileSync(new URL('../lib/ff-frontrunner-pricing.js', import.meta.url), 'utf8');
   assert.match(pricing, /NHF_DEFAULT_TERM_MONTHS = 3/);
-  assert.doesNotMatch(readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8'), /ff-frontrunner-pricing|KPC|12%/);
+  const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /ff-frontrunner-pricing|KPC|12%/);
+  assert.doesNotMatch(page, /Gross loan: \$\{|Net loan: \$\{/);
+  assert.match(page, /reconcileFrontRunner/);
+  assert.match(readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8'), /We'll do our best to place a Front Runner/);
+  assert.doesNotMatch(readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8'), /Front Runner premium/);
 });
 
 test('the public section is the short declaration, and staff fields stay off it', () => {
@@ -188,10 +202,14 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
   }, false, false);
   assert.equal(saved.errors.front_runner, undefined);
   assert.equal(saved.clean.front_runner, 'Yes');
-  assert.equal(saved.clean.front_runner_amount, 50000);
+  assert.equal(saved.clean.front_runner_amount, 95000);
+  assert.equal(saved.clean.front_runner_cash_to_borrower, 50000);
+  assert.equal(saved.clean.front_runner_total, 95000);
+  assert.equal(saved.clean.front_runner_amount - saved.clean.front_runner_redemptions, saved.clean.front_runner_cash_to_borrower);
   assert.equal(saved.clean.front_runner_ltv, 37.5);
   applyStoredQuote(saved.clean);
-  assert.equal(saved.clean.front_runner_gross, 234494.25);
+  assert.equal(saved.clean.front_runner_gross, 122494.25);
+  assert.notEqual(saved.clean.front_runner_gross, 234494.25);
   assert.equal(saved.clean.front_runner_redemptions, 45000);
   assert.equal(saved.clean.legal_allowance, 2000);
   assert.equal(saved.clean.contingency, 5000);
@@ -218,7 +236,8 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
   }, false, false);
   assert.equal(fromCharges.clean.front_runner_redemptions, 45000);
   applyStoredQuote(fromCharges.clean);
-  assert.equal(fromCharges.clean.front_runner_gross, 234494.25);
+  assert.equal(fromCharges.clean.front_runner_gross, 122494.25);
+  assert.equal(fromCharges.clean.front_runner_cash_to_borrower, fromCharges.clean.front_runner_amount - fromCharges.clean.front_runner_redemptions);
   const declined = validate({ front_runner: 'No', front_runner_amount: 50000, front_runner_gross: 247000, declared: true }, false, false);
   assert.equal(declined.clean.front_runner, 'No');
   assert.equal(declined.clean.front_runner_amount, undefined);

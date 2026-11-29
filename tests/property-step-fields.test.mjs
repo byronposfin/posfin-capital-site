@@ -17,9 +17,10 @@ test('second-charge lenders are the bank list, in order, from one constant', () 
 
 test('property charge, tenure and lease years save on their own keys', () => {
   assert.deepEqual(O.property_first_charge_status, [
-    'Mortgage Expired',
-    'Mortgage Expiring Within Three Months',
-    'Mortgage Expiring Within Six Months',
+    'Mortgage expired',
+    'Mortgage expiring within 3 months',
+    'Mortgage expiring within 6 months',
+    'Current mortgage in term',
   ]);
   assert.deepEqual(O.property_tenure, ['Freehold', 'Leasehold']);
   const saved = validate({
@@ -29,13 +30,16 @@ test('property charge, tenure and lease years save on their own keys', () => {
     lease_years_remaining: '82',
     property_first_charge_status: 'Mortgage Expired',
     property_second_charge_lender: 'HSBC UK',
+    first_charge_status: 'In arrears',
   }, false, false);
   assert.equal(saved.errors.property_tenure, undefined);
   assert.equal(saved.clean.tenure, undefined);
   assert.equal(saved.clean.property_tenure, 'Leasehold');
   assert.equal(saved.clean.lease_years_remaining, 82);
-  assert.equal(saved.clean.property_first_charge_status, 'Mortgage Expired');
-  assert.equal(saved.clean.property_second_charge_lender, 'HSBC UK');
+  assert.equal(saved.clean.property_first_charge_status, 'Mortgage expired');
+  assert.equal(saved.clean.first_charge_status, 'In arrears');
+  assert.equal(saved.clean.property_second_charge_lender, undefined);
+  assert.equal(saved.clean.second_charge_lender, 'HSBC UK');
   const again = validate(JSON.parse(JSON.stringify(saved.clean)), false, false);
   assert.equal(again.clean.lease_years_remaining, 82);
   const freehold = validate({ property_tenure: 'Freehold', lease_years_remaining: 80 }, false, false);
@@ -47,16 +51,16 @@ test('property charge, tenure and lease years save on their own keys', () => {
   const bad = validate({ property_tenure: 'Leasehold', lease_years_remaining: '12.5' }, false, false);
   assert.equal(bad.errors.lease_years_remaining, 'Enter the years remaining as a whole number.');
   assert.equal(bad.clean.lease_years_remaining, undefined);
-  const rejected = validate({ property_second_charge_lender: 'HMRC', property_first_charge_status: 'Something else' }, false, false);
+  const rejected = validate({ property_second_charge_lender: 'HMRC', second_charge_lender: 'HMRC charge', property_first_charge_status: 'Something else' }, false, false);
   assert.equal(rejected.clean.property_second_charge_lender, undefined);
+  assert.equal(rejected.clean.second_charge_lender, 'HMRC charge');
   assert.equal(rejected.clean.property_first_charge_status, undefined);
-  assert.equal(rejected.errors.property_second_charge_lender, 'Please select an option');
 });
 
 test('the property step renders the new fields and does not reuse the land tenure control', () => {
   const source = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
-  assert.match(source, /\["property_first_charge_status","First Charge Status"/);
-  assert.match(source, /\["property_second_charge_lender","Second Charge Lender"/);
+  assert.match(source, /\["property_first_charge_status","First charge status"/);
+  assert.doesNotMatch(source, /\["property_second_charge_lender"/);
   assert.match(source, /\["property_tenure","Tenure"/);
   assert.match(source, /\["lease_years_remaining","Years remaining on the lease"/);
   assert.match(source, /leasehold=a\.property_tenure==="Leasehold"/);
