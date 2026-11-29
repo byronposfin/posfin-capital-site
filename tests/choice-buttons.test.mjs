@@ -45,6 +45,15 @@ test('the exit note is a skippable pop-up and the old next step is gone', () => 
   const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
   assert.match(page, /openExitNote/);
   assert.match(page, /includes_farmland"\?"No"/);
+  assert.match(page, /second_charges: pair\(\["Yes", "No"\]\)/);
+  assert.doesNotMatch(page, /second_charges"\|\|k==="restrictions"/);
+  const yes = validate({ second_charges: 'Yes', second_charge_provider: 'Barclays', second_charge_balance: 40000 }, false, false);
+  assert.equal(yes.clean.second_charges, 'Yes');
+  assert.equal(yes.clean.second_charge_balance, 40000);
+  const no = validate({ second_charges: 'No', second_charge_balance: 40000, second_charge_provider: 'Barclays' }, false, false);
+  assert.equal(no.clean.second_charges, 'No');
+  assert.equal(no.clean.second_charge_balance, 0);
+  assert.equal(no.clean.second_charge_provider, undefined);
 });
 
 test('speech buttons stay hidden until the browser can listen', () => {

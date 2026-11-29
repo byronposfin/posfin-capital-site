@@ -120,6 +120,7 @@ function areaControl(){
 const pair = (list) => list.map((value) => ({ value, label: value }));
 const CHOICES = {
   home_same_as_security: pair(["Yes", "No"]),
+  second_charges: pair(["Yes", "No"]),
   bedrooms: pair(["1", "2", "3", "4", "5+"]),
   bathrooms: pair(["1", "2", "3", "4+"]),
   reception_rooms: pair(["0", "1", "2", "3+"]),
@@ -151,7 +152,7 @@ function paintChoice(id){
   });
 }
 function paintChoices(){
-  for (const id of ["home_same_as_security","bedrooms","bathrooms","reception_rooms","garden","parking","parking_spaces","property_first_charge_status","property_tenure","timescale"]) paintChoice(id);
+  for (const id of ["home_same_as_security","second_charges","bedrooms","bathrooms","reception_rooms","garden","parking","parking_spaces","property_first_charge_status","property_tenure","timescale"]) paintChoice(id);
 }
 function bindChoices(){
   document.querySelectorAll(".choice-row input[type=radio]").forEach((radio) => {
@@ -186,7 +187,7 @@ $("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}">$
   else if(k==="square_footage") inp=areaControl();
   else if(k==="first_charge_lender") inp=lenderControl("first_charge_lender","first_charge_lender_other");
   else if(k==="second_charge_provider") inp=lenderControl("second_charge_provider","second_charge_lender_other");
-  else if(f.t==="select"){ const opts=(k==="second_charges"||k==="restrictions")?["Yes","No"]:(OPT[k]||[]); const preset=k==="property_style"?"Detached":k==="includes_farmland"?"No":""; inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}"${x===preset?" selected":""}>${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
+  else if(f.t==="select"){ const opts=k==="restrictions"?["Yes","No"]:(OPT[k]||[]); const preset=k==="property_style"?"Detached":k==="includes_farmland"?"No":""; inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}"${x===preset?" selected":""}>${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
   else if(f.t==="textarea") inp=`${speechButtonHtml(k)}<textarea id="${k}" name="${k}" maxlength="${f.max}" placeholder="${esc(o.ph||"")}"></textarea>`;
   else if(f.t==="date") inp=dobControl(k);
   else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; const faces=k==="ai_call_consent"?teamFaces():""; return `<div class="${cls}">${faces}<label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
