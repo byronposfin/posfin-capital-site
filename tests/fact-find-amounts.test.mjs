@@ -131,31 +131,16 @@ test('a saved lead keeps one lender, a real phone, lease flag, home, AST and exp
   assert.equal(validate({ rental_status: 'Not let', ast_available: 'Yes' }, false, false).clean.ast_available, undefined);
 });
 
-test('the Front Runner walk reconciles in whole pounds from the NH calculator', () => {
-  const net = 45000 + 10000;
-  const gross = Math.round(priceNhf(net, 3).gross);
-  const walk = frontRunnerWalk({ redemptions: 45000, pocket: 10000, mainNet: 200000, frGross: priceNhf(net, 3).gross });
-  assert.equal(walk.net, net);
-  assert.equal(walk.gross, gross);
-  assert.equal(walk.premium, walk.gross - walk.net);
-  assert.equal(walk.extra, walk.mainNet - walk.gross);
-  assert.equal(walk.total, walk.net + walk.extra);
-  assert.equal(walk.total, walk.mainNet - walk.premium);
+test('the Front Runner walk uses the simple repayment, not a grossed-up fee', () => {
+  const walk = frontRunnerWalk({ redemptions: 45000, pocket: 10000, mainNet: 200000 });
+  assert.equal(walk.gross, 55000);
+  assert.equal(walk.net, 55000);
+  assert.equal(walk.premium, 45000);
+  assert.equal(walk.extra, 145000);
+  assert.equal(walk.total, 155000);
   assert.equal(walk.repaid, walk.gross);
-  assert.equal(walk.pocket + (walk.raisedMain - walk.gross), walk.original);
-  assert.equal(Number.isInteger(walk.gross), true);
-  assert.equal(walk.gross, 70974);
-  const withCosts = reconcileFrontRunner({
-    pocket: 10000, redemptions: 45000, mainNet: 200000, frGross: gross, legal: 2000, contingency: 5000,
-  });
-  assert.equal(withCosts.frNet, 55000);
-  assert.equal(withCosts.repaid, withCosts.frGross + 2000 + 5000);
-  assert.equal(withCosts.balance, withCosts.mainNet - withCosts.repaid);
-  assert.equal(withCosts.raisedMain - withCosts.repaid, withCosts.original);
-  assert.equal(withCosts.pocket, withCosts.frNet - withCosts.redemptions);
-  const pending = frontRunnerWalk({ redemptions: 45000, pocket: 10000, mainNet: 200000 });
-  assert.equal(pending.gross, null);
-  assert.equal(pending.premium, null);
+  assert.equal(walk.pocket + walk.extra, walk.total);
+  assert.notEqual(walk.gross, Math.round(priceNhf(55000, 3).gross));
 });
 
 test('Front Runner pocket is added on top of redemptions and is not a standalone loan', () => {
@@ -166,8 +151,9 @@ test('Front Runner pocket is added on top of redemptions and is not a standalone
   assert.equal(picture.cashToBorrower, 10000);
   assert.equal(picture.frontRunnerTotal, 55000);
   const saved = validate({
-    front_runner: 'Yes', front_runner_amount: 10000, front_runner_redemptions: 45000,
+    front_runner: 'Yes', front_runner_amount: 10000, front_runner_redemptions: 1,
     loan_amount: 200000, property_value: 400000, first_charge_balance: 100000,
+    first_charge_status: 'Up to date', second_charges: 'Yes', second_charge_balance: 45000,
   }, false, false);
   assert.equal(saved.clean.front_runner_cash_to_borrower, 10000);
   assert.equal(saved.clean.front_runner_total, 55000);

@@ -11,7 +11,7 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-oneline";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-routes2";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketCap, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, borrowerFrontRunnerCash, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerOfferLine, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerTeaserVisible, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedPounds, shouldOpenFrontRunnerIntro, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-minrepay";
 import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
@@ -422,7 +422,7 @@ function applyFieldDefaults(){
   const farm=document.getElementById("includes_farmland");
   if(farm && !farm.value) farm.value="No";
 }
-$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','purpose','purpose_purchase','purpose_refurb','rental_status','property_tenure','property_first_charge_status','home_same_as_security','parking','exit_plan','first_charge_status','second_charges','restrictions','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106','credit_events','timescale','purchase_security_role','purchase_topup','purchase_lend_order'].includes(e.target.id)){syncBranches();updateFinancialReview();} syncFrontRunner();});
+$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','purpose','purpose_purchase','purpose_refurb','rental_status','property_tenure','property_first_charge_status','home_same_as_security','parking','exit_plan','first_charge_status','second_charges','restrictions','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106','credit_events','timescale','purchase_security_role','purchase_topup','purchase_lend_order'].includes(e.target.id)){syncBranches();updateFinancialReview();} syncFrontRunner(e);});
 const rentalDefault=$("#rental_status"); if(rentalDefault && !rentalDefault.value) rentalDefault.value="Not let";
 setupWidgets();
 applyFieldDefaults();
@@ -694,7 +694,7 @@ function seenModal(key){
   try{ return sessionStorage.getItem(key)==="1"; }catch(e){ return false; }
 }
 function openModal(id, storageKey){
-  if(seenModal(storageKey) || document.querySelector(".fr-modal[data-open='1']")) return;
+  if(seenModal(storageKey) || document.querySelector(".fr-modal[data-open='1']")) return false;
   const root=document.getElementById(id);
   const dialog=root?.querySelector("[role='dialog']");
   const button=dialog?.querySelector("button");
@@ -720,6 +720,7 @@ function openModal(id, storageKey){
   }
   document.addEventListener("keydown", onKey, true);
   button.addEventListener("click", close, {once:true});
+  return true;
 }
 function eligibilityShowing(){
   const el=document.getElementById("frontRunnerEligibility");
@@ -745,21 +746,33 @@ function renderFrontRunnerFigures(lines){
 }
 let livePocketRange=false;
 let frWasDue=false;
-function syncFrontRunner(){
+let frOpenedSignature="";
+function syncFrontRunner(event){
   const block=document.getElementById("frontRunner");
   if(!block) return;
   const answers=collect();
   const offer=frontRunnerDue(answers);
-  block.classList.toggle("hide", !offer.due);
+  const teasing=frontRunnerTeaserVisible(answers, STEPS[step]?.t);
+  block.classList.toggle("hide", !offer.due && !teasing);
+  const teaser=document.getElementById("frTeaser");
+  const figures=document.getElementById("frFigures");
+  if(teaser) teaser.hidden=!teasing;
+  if(figures) figures.hidden=teasing || !offer.due;
   const banner=document.getElementById("frOfferBanner");
   if(banner){
-    const pocket=money(document.getElementById("front_runner_amount")?.value);
+    const pocketEl=document.getElementById("front_runner_amount");
+    const chosen=pocketEl?.dataset.pocketSet==="1";
+    const pocket=chosen?money(pocketEl.value):0;
     const pocketN=Number.isFinite(pocket)&&pocket>0?Math.round(pocket):0;
-    const size=offer.redemptions+pocketN;
-    banner.hidden=!offer.due;
-    banner.textContent=offer.due?`Front Runner offer: ${pounds(size)} now (${pounds(offer.redemptions)} redemptions + ${pounds(pocketN)} in your pocket).`:"";
+    const showBanner=offer.due && Number.isFinite(offer.redemptions);
+    banner.hidden=!showBanner;
+    banner.textContent=showBanner?frontRunnerOfferLine(offer.redemptions, pocketN):"";
   }
-  if(offer.due && !frWasDue) openModal("frontRunnerIntro","posfin_ff_fr_intro");
+  const intro=shouldOpenFrontRunnerIntro({ due:offer.due, signature:offer.signature, openedSignature:frOpenedSignature, commit:!!(event&&event.type==="change") });
+  if(!offer.due && frWasDue && frOpenedSignature){ try{ sessionStorage.removeItem("posfin_ff_fr_intro:"+frOpenedSignature); }catch(e){} }
+  if(intro.clearSeen && offer.signature){ try{ sessionStorage.removeItem("posfin_ff_fr_intro:"+offer.signature); }catch(e){} }
+  if(intro.open) openModal("frontRunnerIntro","posfin_ff_fr_intro:"+offer.signature);
+  frOpenedSignature=intro.openedSignature;
   frWasDue=offer.due;
   const yes=document.getElementById("front_runner")?.value==="Yes";
   document.getElementById("frontRunnerYes")?.classList.toggle("hide", !yes);
@@ -782,18 +795,16 @@ function syncFrontRunner(){
     slider.disabled=!yes;
     if(available){
       const maximum=view.picture.maximum;
-      const floor=pocketFloor(view.redemptions);
-      const cap=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: maximum });
-      slider.min=String(floor);
-      slider.max=String(Math.max(floor, cap));
-      slider.step="1000";
+      const cap=pocketCap(maximum, view.redemptions);
+      slider.min="0";
+      slider.max=String(cap);
+      slider.step="5000";
       if(document.activeElement===slider || livePocketRange) slider.dataset.pocketSet="1";
       const current=money(slider.value);
-      const chosen=slider.dataset.pocketSet==="1" && Number.isFinite(current);
-      const high=Number(slider.max);
-      const fallback=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: chosen ? current : null });
-      slider.value=String(chosenPocket(current, { chosen, floor, max: high, fallback }));
-      slider.setAttribute("aria-valuemin", String(floor));
+      const picked=slider.dataset.pocketSet==="1" && Number.isFinite(current);
+      const next=picked?Math.min(cap, Math.max(0, Math.round(current/5000)*5000)):0;
+      slider.value=String(next);
+      slider.setAttribute("aria-valuemin", "0");
       slider.setAttribute("aria-valuemax", slider.max);
       slider.setAttribute("aria-valuenow", slider.value);
       slider.setAttribute("aria-valuetext", pounds(Number(slider.value)));
@@ -866,7 +877,7 @@ function paintRedemptionSplit(picture){
   if(wrap) wrap.hidden=!picture || !lines.showRedemptions;
   set("frClears", picture && lines.showRedemptions ? lines.clearing : "");
 }
-function paintRouteCompare(picture, gross, addOn){
+function paintRouteCompare(picture, addOn){
   const host=document.getElementById("frRouteCompare");
   if(!host) return;
   if(!picture || !Number.isFinite(picture.netLoan)){ host.innerHTML=""; return; }
@@ -875,12 +886,11 @@ function paintRouteCompare(picture, gross, addOn){
   const contingency=addOn?contingencyAmount:0;
   const pocket=Number.isFinite(picture.cashToBorrower)?Math.round(picture.cashToBorrower):0;
   const redemptions=Number.isFinite(picture.redemptions)?Math.round(picture.redemptions):0;
-  const grossN=Number(gross);
-  const sums=Number.isFinite(grossN)&&grossN>0?reconcileFrontRunner({ pocket, redemptions, mainNet:picture.netLoan, frGross:grossN, legal, contingency }):null;
+  const sums=borrowerFrontRunnerCash({ pocket, redemptions, mainNet:picture.netLoan, legal, contingency });
   host.innerHTML=routeComparisonHtml({
     original:Math.round(picture.netLoan),
     raised:sums?sums.raised:null,
-    paidNow:pocket+redemptions,
+    paidNow:pocket,
     cost:sums?sums.cost:null,
     legal:sums?sums.legal:legal,
     contingency:sums?sums.contingency:contingency,
@@ -893,19 +903,20 @@ function paintFrontRunnerWalk(picture, gross, available){
   const box=document.getElementById("frPocketAmount");
   const range=document.getElementById("frPocketSlider");
   if(source && range){
-    range.min=source.min||"0";
-    range.max=source.max||range.max;
+    range.min="0";
     range.step="5000";
-    if(!livePocketRange && document.activeElement!==range){
+    const cap=Math.max(0, Math.floor(Number(source.max||0)/5000)*5000);
+    range.max=String(cap);
+    if(!livePocketRange && document.activeElement!==range && document.activeElement!==box){
       const snapped=Math.round(Number(source.value||0)/5000)*5000;
-      range.value=String(Math.min(Number(range.max), Math.max(Number(range.min), snapped)));
+      range.value=String(Math.min(cap, Math.max(0, snapped)));
     }
   }
-  if(box && source && document.activeElement!==box) box.value=source.value?`£${Number(source.value).toLocaleString("en-GB")}`:"";
+  if(box && range && document.activeElement!==box) box.value=`£${Number(range.value||0).toLocaleString("en-GB")}`;
   const boostYes=document.querySelector('input[name="fr_boost"]:checked')?.value==="Yes";
   const contingencyChoice=document.querySelector('input[name="fr_add_contingency"]:checked')?.value||"";
   const addOn=boostYes && contingencyChoice==="Yes";
-  paintRouteCompare(picture, gross, addOn);
+  paintRouteCompare(picture, addOn);
   const boostPanel=document.getElementById("frBoostYes");
   if(boostPanel) boostPanel.hidden=!boostYes;
   const boostField=document.getElementById("boost_yes");
@@ -915,7 +926,14 @@ function paintFrontRunnerWalk(picture, gross, available){
   const chosen=document.getElementById("front_runner_add_contingency");
   if(chosen) chosen.value=contingencyChoice;
   const raisedField=document.getElementById("raised_main_loan");
-  if(!available || !picture || !Number.isFinite(gross)){
+  const simple=available && picture ? borrowerFrontRunnerCash({
+    pocket:picture.cashToBorrower,
+    redemptions:picture.redemptions,
+    mainNet:picture.netLoan,
+    legal:Number.isFinite(picture.legal)?picture.legal:DEFAULT_LEGAL_ALLOWANCE,
+    contingency:0,
+  }) : null;
+  if(!simple){
     set("frNetFig", available && picture ? roundedPounds(picture.frontRunnerTotal) : "");
     set("frGrossFig", "to confirm");
     set("frRepaid", available ? "Repays as to confirm." : "");
@@ -943,39 +961,33 @@ function paintFrontRunnerWalk(picture, gross, available){
   }
   const legal=Number.isFinite(picture.legal)?picture.legal:DEFAULT_LEGAL_ALLOWANCE;
   const contingencyAmount=Number.isFinite(picture.contingency)&&picture.contingency>0?picture.contingency:DEFAULT_CONTINGENCY;
-  const story=roundedFrontRunner({
+  const sums=borrowerFrontRunnerCash({
     pocket:picture.cashToBorrower,
     redemptions:picture.redemptions,
     mainNet:picture.netLoan,
-    frGross:gross,
-  });
-  const sums=reconcileFrontRunner({
-    pocket:story.pocket,
-    redemptions:story.redemptions,
-    mainNet:story.main,
-    frGross:story.gross,
     legal,
     contingency:addOn?contingencyAmount:0,
   });
-  if(!sums || story.cost==null) return;
+  if(!sums) return;
   const breakdown=boostBreakdown(sums);
-  set("frRepaid", `Repays as ${roundedPounds(story.gross)}*.`);
-  set("frMainPays", mainLoanPaysLine(story.main, story.gross));
-  set("frCompletionOpen", `Your ${roundedPounds(story.main)} main loan completes.`);
-  set("frCompletionRepay", `The Front Runner (${roundedPounds(story.gross)}*) is repaid from it straight away.`);
-  set("frCompletionLeft", `That leaves you with ${roundedPounds(story.completion)}.`);
+  set("frRepaid", `Repays as ${roundedPounds(sums.frGross)}*.`);
+  set("frMainPays", mainLoanPaysLine(sums.mainNet, sums.frGross));
+  set("frCompletionOpen", `Your ${roundedPounds(sums.mainNet)} main loan completes.`);
+  set("frCompletionRepay", `The Front Runner (${roundedPounds(sums.frGross)}*) is repaid from it straight away.`);
+  set("frCompletionLeft", `That leaves you with ${roundedPounds(sums.left)}.`);
   set("frBalanceLine", "");
-  set("frTotalLine", `Total you receive: ${roundedPounds(story.total)}`);
-  set("frReceiveNote", receiveBreakdownLine({ net: story.net, left: story.completion, main: story.main, gross: story.gross, total: story.total }));
-  set("frPremiumLine", `Cost: ${roundedPounds(story.cost)}`);
-  set("frCostNote", costNoteLine(story.net, story.gross));
-  set("frNetFig", roundedPounds(story.net));
-  set("frGrossFig", roundedPounds(story.gross));
-  set("frBalance", roundedPounds(story.completion));
-  set("frRaise", boostQuestionLine(story.main, story.cost));
-  set("frBoostYesLabel", boostYesOption({ raised: sums.boostedMain, legal, original: story.main, contingency: addOn ? contingencyAmount : 0 }));
-  set("frBoostNoLabel", boostNoOption({ original: story.main, total: story.total, gross: story.gross }));
-  set("frOriginal", boostYes ? `Original main loan ${roundedPounds(story.main)}` : "");
+  set("frTotalLine", `Total you receive: ${roundedPounds(sums.totalReceived)}`);
+  const receivedNow = Number.isFinite(sums.receivedNow) ? sums.receivedNow : sums.paidNow;
+  set("frReceiveNote", receiveBreakdownLine({ net: receivedNow, left: sums.left, main: sums.mainNet, gross: sums.frGross, total: sums.totalReceived }));
+  set("frPremiumLine", `Cost: ${roundedPounds(sums.cost)}`);
+  set("frCostNote", costNoteLine(receivedNow, sums.frGross));
+  set("frNetFig", roundedPounds(sums.paidNow));
+  set("frGrossFig", roundedPounds(sums.frGross));
+  set("frBalance", roundedPounds(sums.left));
+  set("frRaise", boostQuestionLine(sums.mainNet, sums.cost));
+  set("frBoostYesLabel", boostYesOption({ raised: sums.boostedMain, legal, original: sums.mainNet, contingency: addOn ? contingencyAmount : 0 }));
+  set("frBoostNoLabel", boostNoOption({ original: sums.mainNet, total: sums.totalReceived, gross: sums.frGross }));
+  set("frOriginal", boostYes ? `Original main loan ${roundedPounds(sums.mainNet)}` : "");
   set("frRaised", boostYes ? `Raised main loan ${roundedPounds(sums.boostedMain)}` : "");
   set("frCostLine", boostYes ? breakdown.cost : "");
   set("frLegalLine", boostYes ? breakdown.legal : "");
@@ -1287,4 +1299,4 @@ $("#retryBtn").addEventListener("click",async()=>{ setStatus("Checking…"); con
 /* Clear a field's error as soon as the user edits it */
 document.addEventListener("input", clearOne, true);
 document.addEventListener("change", clearOne, true);
-function clearOne(ev){ const el=ev.target; if(!el||!el.id) return; if(el.dataset&&el.dataset.dob) syncDob(el.dataset.dob); const key=el.dataset&&el.dataset.dob?el.dataset.dob:el.id; const errs=stepErrors(step); if(!errs[key]){ const e=document.getElementById("e_"+key); if(e) e.textContent=""; el.classList.remove("bad"); const hidden=document.getElementById(key); if(hidden) hidden.classList.remove("bad"); } if(!Object.keys(errs).length){ const status=$("#status"); if(status&&status.textContent.startsWith("Please check the highlighted answers")) setStatus(""); } if(["full_name","company_name","notes"].includes(el.id)&&looksLikeTestLead(collect())) namedTest=true; livePocketRange=el.id==="frPocketSlider"; if(el.id==="front_runner_amount"||el.id==="frPocketSlider"){ const pocket=document.getElementById("front_runner_amount"); if(pocket) pocket.dataset.pocketSet="1"; } syncFrontRunner(); livePocketRange=false; }
+function clearOne(ev){ const el=ev.target; if(!el||!el.id) return; if(el.dataset&&el.dataset.dob) syncDob(el.dataset.dob); const key=el.dataset&&el.dataset.dob?el.dataset.dob:el.id; const errs=stepErrors(step); if(!errs[key]){ const e=document.getElementById("e_"+key); if(e) e.textContent=""; el.classList.remove("bad"); const hidden=document.getElementById(key); if(hidden) hidden.classList.remove("bad"); } if(!Object.keys(errs).length){ const status=$("#status"); if(status&&status.textContent.startsWith("Please check the highlighted answers")) setStatus(""); } if(["full_name","company_name","notes"].includes(el.id)&&looksLikeTestLead(collect())) namedTest=true; livePocketRange=el.id==="frPocketSlider"; if(el.id==="front_runner_amount"||el.id==="frPocketSlider"){ const pocket=document.getElementById("front_runner_amount"); if(pocket) pocket.dataset.pocketSet="1"; } syncFrontRunner(ev); livePocketRange=false; }

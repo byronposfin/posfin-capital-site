@@ -107,11 +107,12 @@ test("a chosen address is confirmed once, and the Front Runner hero keeps typica
   assert.match(readFileSync(new URL("../api/factfind.js", import.meta.url), "utf8"), /called: false/);
 });
 
-test("a £200,000 request plus £45,000 redemptions uses the live V1.3 gross", () => {
+test("a £200,000 request plus £45,000 redemptions repays the simple sum", () => {
   const answers = {
     loan_amount: 200000,
     property_value: 400000,
     first_charge_balance: 100000,
+    first_charge_status: "In arrears",
     arrears: "Yes",
     first_charge_arrears_amount: 5000,
     arrears_included_in_balance: "Balance includes arrears",
@@ -126,10 +127,12 @@ test("a £200,000 request plus £45,000 redemptions uses the live V1.3 gross", (
   };
   const gross = Math.round(priceNhf(65000).gross);
   const letter = renderRequirementsLetter(answers, { scenarios: renderLoanScenarios(answers, gross), date: "29 November 2026" });
-  assert.match(letter, /£200,000 request \+ £45,000 redemptions = £245,000 facility/);
+  assert.match(letter, /£200,000 requested \+ £45,000 redemptions = £245,000 facility/);
   assert.match(letter, /In your pocket/);
   const quiet = renderLoanScenarios(answers, null);
-  assert.match(quiet, /To confirm/);
-  assert.doesNotMatch(quiet, /£137,000/);
-  assert.doesNotMatch(letter, /£223,000|£228,000/);
+  assert.match(quiet, /£247,000/);
+  assert.match(quiet, /Redemptions cleared on your behalf: £45,000/);
+  assert.equal(quiet.split("Redemptions cleared separately").length - 1, 1);
+  assert.doesNotMatch(quiet, /£137,000|£82,854|£220,854/);
+  assert.doesNotMatch(letter, /£223,000|£228,000|£220,854/);
 });
