@@ -10,10 +10,11 @@ import {
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
   BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
   MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
-  defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, mainLoanPaysLine, reconcileFrontRunner, storeRaisedMainLoan,
+  defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, loanScenarios, mainLoanPaysLine, reconcileFrontRunner, renderLoanScenarios, storeRaisedMainLoan,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
-import { buildLorModel, checkLorText } from '../lib/lor-report.js';
+import { buildLorModel, checkLorText, lorSnapshot } from '../lib/lor-report.js';
+import { renderScorecard } from '../lib/ff-finance.js';
 
 const BANNED = /interest rate|monthly rate|\bapr\b|12\s*%|broker fee|\b90\s+days\b|three months|per month|\bpremium\b|starting figure|projected/i;
 
@@ -405,4 +406,85 @@ test('property answers and the illustration can be repeated on the lending optio
   assert.match(model.text, /Charges and redemptions: Add on top of requested amount/);
   assert.match(model.text, /Solicitor choice: Panel solicitor/);
   assert.doesNotMatch(model.text, /247,?000|interest rate|\bapr\b|12%|90 days/i);
+  assert.match(model.text, /Main loan only \(no Front Runner\)/);
+  assert.match(model.text, /With Front Runner/);
+  assert.doesNotMatch(model.text, /Your choice|recommended/i);
+});
+
+test('the scorecard shows both loan scenarios at equal weight and keeps the original ask', () => {
+  const answers = {
+    loan_amount: 200000,
+    property_value: 400000,
+    first_charge_balance: 100000,
+    arrears: 'Yes',
+    first_charge_arrears_amount: 5000,
+    arrears_included_in_balance: 'Balance includes arrears',
+    second_charges: 'Yes',
+    second_charge_balance: 40000,
+    charge_position: 'Second charge — current mortgage stays in place',
+    redemption_structure: 'Add on top of requested amount',
+    legal_buffer: '2000',
+    contingency_buffer: '0',
+    front_runner: 'Yes',
+    front_runner_cash_to_borrower: 20000,
+  };
+  const gross = Math.round(priceNhf(65000).gross);
+  const without = loanScenarios(answers, gross);
+  assert.equal(without.mainOnly.amount, 200000);
+  assert.equal(without.withFrontRunner.pocket, 20000);
+  assert.equal(without.withFrontRunner.redemptions, 45000);
+  assert.equal(without.withFrontRunner.frontRunner, 65000);
+  assert.equal(without.withFrontRunner.raised, 220854);
+  assert.equal(answers.loan_amount, 200000);
+  const html = renderScorecard(answers, { scenarios: renderLoanScenarios(answers, gross) });
+  assert.match(html, /<span>Amount you requested<\/span><strong>£200,000<\/strong>/);
+  assert.match(html, /Main loan only \(no Front Runner\)/);
+  assert.match(html, /With Front Runner/);
+  assert.match(html, /£220,854/);
+  assert.match(html, /£65,000/);
+  assert.match(html, /£45,000/);
+  assert.match(html, /£20,000/);
+  assert.deepEqual([...html.matchAll(/<article class="([^"]+)">/g)].map((match) => match[1]), ['loan-scenario', 'loan-scenario']);
+  assert.doesNotMatch(html, /Your choice|recommended|interest rate|\b90\s+days\b|\b[1-3]\s+months\b/i);
+  const withContingency = renderLoanScenarios({ ...answers, contingency_yes: 'Yes' }, gross);
+  assert.match(withContingency, /£225,854/);
+  assert.match(withContingency, /£200,000/);
+  assert.equal(loanScenarios({ ...answers, contingency_yes: 'Yes' }, gross).withFrontRunner.raised, 225854);
+  const untouched = { ...answers, front_runner: '', front_runner_amount: '0' };
+  delete untouched.front_runner_cash_to_borrower;
+  const open = renderLoanScenarios(untouched, gross);
+  assert.match(open, /Main loan only \(no Front Runner\)/);
+  assert.match(open, /With Front Runner/);
+  assert.match(open, /£200,000/);
+  assert.match(open, /£45,000/);
+  assert.equal(loanScenarios(untouched, gross).withFrontRunner.raised, null);
+  assert.equal(untouched.loan_amount, 200000);
+  assert.doesNotMatch(open, /£220,854|Your choice|recommended/i);
+  const css = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
+  assert.match(css, /\.loan-scenarios\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  const twoCol = css.indexOf(".loan-scenarios{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)");
+  const stacked = css.lastIndexOf(".loan-scenarios{grid-template-columns:minmax(0,1fr)}");
+  assert.ok(stacked > twoCol);
+  const snap = lorSnapshot({
+    lead: { answers: { ...answers, contingency_yes: 'Yes' } },
+    subject: { address: '1 Test Street', postcode: 'SW1A 1AA' },
+    avm: {}, comps: [], portals: {},
+  });
+  const report = buildLorModel({ snapshot: snap, versionNo: 1, diff: [], reference: 'TEST', createdAt: '2026-11-29' });
+  assert.equal(report.compliance.ok, true, report.compliance.failures.join(','));
+  assert.match(report.text, /Main loan only \(no Front Runner\)/);
+  assert.match(report.text, /Amount you requested: £200,000/);
+  assert.match(report.text, /With Front Runner/);
+  assert.match(report.text, /Raised main loan: £225,854/);
+  assert.match(report.text, /Front Runner: £65,000/);
+  assert.match(report.text, /Redemptions: £45,000/);
+  assert.match(report.text, /In your pocket: £20,000/);
+  assert.doesNotMatch(report.text, /Your choice|recommended|interest rate|\b90 days\b/i);
+  const plain = lorSnapshot({
+    lead: { answers },
+    subject: { address: '1 Test Street', postcode: 'SW1A 1AA' },
+    avm: {}, comps: [], portals: {},
+  });
+  assert.match(plain.scenario_raised, /£220,854/);
+  assert.match(plain.scenario_main_amount, /£200,000/);
 });

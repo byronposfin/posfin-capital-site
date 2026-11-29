@@ -5,11 +5,11 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
 import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-summary";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-frsplit";
-import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-summary";
+import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-scenarios";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
 import * as S from "/lib/ff-schema.js?v=20261129-farmfollow";
-import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, mainLoanPaysLine, pounds, reconcileFrontRunner, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-frstatus";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, reconcileFrontRunner, renderLoanScenarios, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-scenarios";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
@@ -311,7 +311,42 @@ $("#security_address").addEventListener("change", lookupEpc);
 const productReview=document.createElement('div');productReview.id='productReview';$("#steps").after(productReview);
 // Never strip signs/ranges/TBC while typing: shared validation preserves meaning.
 const financialReview=document.createElement("div");financialReview.id="financialReview";$("#steps").after(financialReview);
-function updateFinancialReview(){productReview.innerHTML=routeCard(collect());productReview.classList.toggle("hide",step<2);financialReview.innerHTML=renderScorecard(collect());financialReview.classList.toggle("hide",step<3);}
+function scorecardHtml(gross){
+  const answers=collect();
+  return renderScorecard(answers,{scenarios:renderLoanScenarios(answers, gross)});
+}
+let scenarioGross=null, scenarioFor="", scenarioSerial=0, scenarioTimer=0;
+function updateFinancialReview(){
+  const answers=collect();
+  productReview.innerHTML=routeCard(answers);
+  productReview.classList.toggle("hide",step<2);
+  financialReview.innerHTML=scorecardHtml(scenarioGross);
+  financialReview.classList.toggle("hide",step<3);
+  if(step>=3) scheduleScenarioQuote(answers);
+}
+function scheduleScenarioQuote(answers){
+  const preview=loanScenarios(answers, null);
+  const key=[preview.withFrontRunner.frontRunner, preview.withFrontRunner.contingency, preview.mainOnly.amount].join("|");
+  if(!Number.isFinite(preview.withFrontRunner.frontRunner)){
+    if(scenarioGross!=null){
+      scenarioGross=null;
+      scenarioFor="";
+      financialReview.innerHTML=scorecardHtml(null);
+    }
+    return;
+  }
+  if(key===scenarioFor && Number.isFinite(scenarioGross)) return;
+  clearTimeout(scenarioTimer);
+  scenarioTimer=setTimeout(()=>{ refreshScenarioQuote(key); }, 180);
+}
+async function refreshScenarioQuote(key){
+  const serial=++scenarioSerial;
+  const {j}=await api({action:"quote", answers:collect()});
+  if(serial!==scenarioSerial || !j || !j.ok || !Number.isFinite(j.frontRunnerGrossPounds)) return;
+  scenarioGross=j.frontRunnerGrossPounds;
+  scenarioFor=key;
+  if(financialReview) financialReview.innerHTML=scorecardHtml(scenarioGross);
+}
 $("#ff").addEventListener("input",updateFinancialReview);$("#ff").addEventListener("change",updateFinancialReview);
 
 function setupWidgets(){
@@ -700,7 +735,7 @@ function mountFrontRunner(){
     const view=illustrateFromAnswers(collect());
     paintFrontRunnerWalk(view.picture, quotedGross, document.getElementById("front_runner")?.value==="Yes" && view.picture.available);
   };
-  document.querySelectorAll('input[name="fr_add_contingency"],input[name="fr_boost"]').forEach(el=>el.addEventListener("change", repaintFrontRunner));
+  document.querySelectorAll('input[name="fr_add_contingency"],input[name="fr_boost"]').forEach(el=>el.addEventListener("change", ()=>{ repaintFrontRunner(); updateFinancialReview(); }));
   document.getElementById("frCalcPocket")?.addEventListener("input", ()=>{
     const slider=document.getElementById("front_runner_amount");
     const calc=document.getElementById("frCalcPocket");
@@ -845,7 +880,7 @@ async function submit(){
       if(!j.ok){ if(j.fieldErrors){ const k=showErr(j.fieldErrors); const si=stepForKey(k); if(si>=0) show(si); } setStatus(j.message||"Could not submit. Please check your answers.","bad"); return; }
       if(j.testMode||looksLikeTestLead(collect())) namedTest=true;
       if(!(testMode||namedTest)&&metaLead.marketing!==false) trackMetaLead(metaLead.event_id);
-      const summary=routeCard(collect())+renderScorecard(collect())+renderProperties(collect());
+      const summary=routeCard(collect())+scorecardHtml(scenarioGross)+renderProperties(collect());
       $("#ff").innerHTML='<h2>Your fact find is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p>'+summary+'<p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
       $("#submittedReference").textContent="Reference: "+j.reference+((testMode||namedTest)?" — test, excluded from live lead counts and alerts":"");
       paintTestBanner();
