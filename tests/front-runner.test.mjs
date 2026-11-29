@@ -247,6 +247,13 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
   assert.equal(declined.clean.front_runner_amount, undefined);
   assert.equal(declined.clean.front_runner_gross, undefined);
   assert.equal(declined.clean.declared, undefined);
+  assert.equal(declined.clean.front_runner_add_contingency, undefined);
+  const added = validate({
+    front_runner: 'Yes', front_runner_amount: 20000, loan_amount: 200000, property_value: 400000,
+    first_charge_balance: 100000, front_runner_add_contingency: 'Yes',
+  }, false, false);
+  assert.equal(added.clean.front_runner_add_contingency, 'Yes');
+  assert.equal(validate({ front_runner: 'Yes', loan_amount: 200000, property_value: 400000, first_charge_balance: 100000, front_runner_amount: 20000, front_runner_add_contingency: 'Maybe' }, false, false).clean.front_runner_add_contingency, undefined);
   assert.equal(validate({ front_runner: 'Yes', solicitor_option: 'Panel solicitor (more historic)' }, false, false).clean.solicitor_option, 'Panel solicitor');
   assert.equal(canonicalProduct('Charlene Deals Now'), 'Now Capital');
 });
