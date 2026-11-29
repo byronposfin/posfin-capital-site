@@ -273,7 +273,7 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(client, /£1,560 on a regulated first charge loan/);
   assert.match(client, /deposit held on account by your solicitor/);
   assert.match(client, /offset against the solicitor&#39;s fees and comes back to you at completion/);
-  assert.match(client, /3–5/);
+  assert.doesNotMatch(client, /fr-days|3–5/);
   assert.doesNotMatch(client, /more historic/);
   assert.match(client, /Indicative only\. All figures and details must be confirmed by the lender\./);
   assert.match(client, /class="btn btn-teal fr-how" id="openFrontRunnerDiagram"/);
