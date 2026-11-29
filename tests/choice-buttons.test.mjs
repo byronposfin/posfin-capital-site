@@ -123,11 +123,11 @@ test('one-line spoken answers keep 1,000 characters, and the longer boxes say ho
   assert.match(EXIT_NOTE_HTML, /aria-describedby="tap-speak-hint-exit_detail"/);
   assert.match(EXIT_NOTE_HTML, new RegExp(`id="tap-speak-hint-exit_detail"[^>]*>${SPEECH_TAKE_HINT}`));
   assert.match(EXIT_NOTE_HTML, /id="exit_detail" maxlength="1000"/);
-  assert.equal(SPEECH_TAKE_HINT, 'Up to 30 seconds per take.');
+  assert.equal(SPEECH_TAKE_HINT, "Up to 30 seconds per take. Just pause once you've finished and it will load in within about three seconds.");
   const hinted = speechButtonHtml('notes', { hint: true });
   assert.match(hinted, /aria-describedby="tap-speak-hint-notes"/);
   assert.match(hinted, /id="tap-speak-hint-notes"/);
-  assert.match(hinted, /Up to 30 seconds per take\./);
+  assert.match(hinted, /Up to 30 seconds per take\. Just pause once you've finished and it will load in within about three seconds\./);
   assert.match(hinted, /hidden/);
   const plain = speechButtonHtml('restriction_details');
   assert.doesNotMatch(plain, /tap-speak-hint|Up to 30 seconds/);
