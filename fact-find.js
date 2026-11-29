@@ -5,7 +5,7 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
 import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-summary";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, addressIsConfirmed, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-polish";
-import { EXIT_NOTE_HTML, LIZZIE_CALL_HTML, LIZZIE_IDLE_MS, LIZZIE_INTRO_HTML, bindStory, exitNoteShouldOpen, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-oneline";
+import { EXIT_NOTE_HTML, LIZZIE_CALL_HTML, LIZZIE_IDLE_MS, LIZZIE_INTRO_HTML, bindStory, exitNoteShouldOpen, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-tapcall";
 import { bindSpeech, speechButtonHtml } from "/lib/ff-speech.js?v=20261129-takehint";
 import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-frnet";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
@@ -323,7 +323,6 @@ document.getElementById("exit_headline")?.addEventListener("focusout", (event)=>
 });
 mountLizzieVideo(document);
 document.body.insertAdjacentHTML("beforeend", LIZZIE_CALL_HTML);
-document.getElementById("lizzieCallYes")?.addEventListener("click", ()=>{ acceptLizzieCall(); });
 document.getElementById("lizzieCallNo")?.addEventListener("click", ()=>{ const root=document.getElementById("lizzieCall"); if(root) root.hidden=true; });
 function syncExpiry(){
   const hidden=document.getElementById("first_charge_expiry_month");
@@ -1151,18 +1150,6 @@ function noteLizzieStep(i){
 function armLizzieIdle(){
   clearTimeout(lizzieIdleTimer);
   lizzieIdleTimer=setTimeout(()=>maybeLizzieCall(undefined, {allowFocused:true}), LIZZIE_IDLE_MS);
-}
-async function acceptLizzieCall(){
-  const broker=/chris/i.test(new URLSearchParams(location.search).get("b")||"")?"Chris":"Byron";
-  const stamp=document.getElementById("lizzie_call_requested_at");
-  const who=document.getElementById("lizzie_call_broker");
-  if(stamp && !stamp.value) stamp.value=new Date().toISOString();
-  if(who) who.value=broker;
-  const root=document.getElementById("lizzieCall");
-  if(root) root.hidden=true;
-  try{
-    await api({action:"lizzie_call", broker, later:false, accepted:true, name:document.getElementById("full_name")?.value||"", phone:document.getElementById("phone")?.value||"", email:document.getElementById("email")?.value||""});
-  }catch(e){}
 }
 function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="status "+(c||""); }
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
