@@ -204,10 +204,10 @@ test('Front Runner redemptions are itemised from the charges and add up to the n
   const diagram = readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8');
   const form = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
   assert.match(diagram, /Paid out in three to five days\./);
-  assert.match(diagram, /id="frBreakdown"/);
+  assert.match(diagram, /id="frBoostYes"/);
   assert.match(diagram, /id="frContingencyQ"/);
-  assert.match(form, /Do you also want the/);
-  assert.match(form, /Raised main loan/);
+  assert.match(diagram, /Raised main loan/);
+  assert.match(form, /contingencyQuestionLine/);
   const carried = illustrateFromAnswers({ legal_buffer: '0', contingency_buffer: '5000', legal_allowance: 2000, contingency: 0, loan_amount: 200000, property_value: 400000 });
   assert.equal(carried.picture.legal, 0);
   assert.equal(carried.picture.contingency, 5000);

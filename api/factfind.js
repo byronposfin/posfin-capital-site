@@ -27,7 +27,7 @@ import { validate } from "../lib/ff-schema.js";
 import { applyStoredQuote, formatQuotePounds, quoteFrontRunner } from "../lib/ff-frontrunner-pricing.js";
 import { canonicalProduct, FRONT_RUNNER_PRODUCT_NAMES } from "../lib/ff-frontrunner-staff.js";
 import { POSFIN_PHONE_DISPLAY } from "../lib/contact.js";
-import { looksLikeTestLead, referencePrefix, responseTestMode } from "../lib/ff-test-lead.js";
+import { looksLikeTestLead, markedTestJourney, referencePrefix, responseTestMode } from "../lib/ff-test-lead.js";
 import { buildBrokaSpine } from "../lib/broka-spine.js";
 import { safeMetaLeadFromRequest } from "../lib/meta-capi.js";
 import { propertyExtras, schedulePropertyEnrichment } from "../lib/property-enrichment-schedule.js";
@@ -159,7 +159,7 @@ async function readBody(req) {
 }
 
 async function health(cfg) {
-  const out = { ok: true, service: "factfind", version: VERSION, backend: cfg.backendName, testMode: !!(cfg.backend && cfg.backend.test), testRun: !!cfg.testRun,
+  const out = { ok: true, service: "factfind", version: VERSION, backend: cfg.backendName, testMode: !!(cfg.backend && cfg.backend.test), testRun: !!cfg.testRun, showTestBanner: process.env.VERCEL_ENV !== "production",
     configured: cfg.ok, reason: cfg.reason, missing: cfg.missing, db: "skipped", fallback: FALLBACK };
   if (cfg.ok) {
     try {
@@ -239,7 +239,7 @@ export default async function handler(req, res) {
       const row = rows && rows[0];
       if (!row) throw new BackendError("save_failed", 502);
       if (row.status !== "draft") return send(res, 409, { ok: false, error: "already_submitted", reference: row.reference, message: "This fact find has already been submitted." });
-      if (looksLikeTestLead(clean)) await markDeclaredTest(cfg, sha(code));
+      if (looksLikeTestLead(clean) || markedTestJourney(clean)) await markDeclaredTest(cfg, sha(code));
       schedulePropertyEnrichment({ resumeHash: sha(code), reference: row.reference, answers: clean, extras: propertyExtras(body.answers), env: process.env });
       return send(res, 200, { ok: true, code: code.match(/.{4}/g).join("-"), isNew, reference: row.reference, step: row.step, savedAt: row.updated_at, testMode, fieldErrors: errors });
     }
@@ -262,7 +262,7 @@ export default async function handler(req, res) {
     if(isLand(clean)&&belowMinimum(clean))return send(res,422,{ok:false,error:"below_minimum",message:"Below minimum value",no_chase:true});
     if (Object.keys(errors).length) return send(res, 422, { ok: false, error: "validation", fieldErrors: errors, message: "Please check the highlighted answers." });
     await rpc(cfg, "save", { p_resume_hash: sha(code), p_reference: refPrefix(cfg, clean) + rand(6), p_step: 5, p_answers: clean, ...meta });
-    if (looksLikeTestLead(clean)) await markDeclaredTest(cfg, sha(code));
+    if (looksLikeTestLead(clean) || markedTestJourney(clean)) await markDeclaredTest(cfg, sha(code));
     const rows = await rpc(cfg, "submit", { p_resume_hash: sha(code), p_answers: clean, ...meta });
     const r = rows && rows[0];
     if (!r || r.status !== "submitted") throw new BackendError("submit_failed", 502);
@@ -278,7 +278,7 @@ export default async function handler(req, res) {
     // Same event_id the browser sends to fbq after this response. A miss must not fail the saved fact find.
     // Declared TEST rows, FF_TEST_RUN, the preview backend, and the overnight synthetic check stay off the live pixel.
     // A test_event_code still allows those rows into Meta's test view.
-    const testSubmission = verified || !!cfg.testRun || !!(cfg.backend && cfg.backend.test) || looksLikeTestLead(clean);
+    const testSubmission = verified || !!cfg.testRun || !!(cfg.backend && cfg.backend.test) || looksLikeTestLead(clean) || markedTestJourney(clean);
     const testCode = String(process.env.META_CAPI_TEST_EVENT_CODE || "").trim();
     await safeMetaLeadFromRequest({
       env: process.env, fetchImpl: fetch, req, answers: clean,

@@ -8,7 +8,9 @@ import {
   BUSINESS_USE_CHECKBOX, BUSINESS_USE_INFO, DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE,
   DISCUSSED_WITH_OPTIONS, ELIGIBILITY_LINE, INDICATIVE_LINE, INTRO_POPUP, LENDER_CONFIRMATION,
   SLIDER_MIN, SOLICITOR_OPTIONS, SPEED_POPUP, TYPICAL_FRONT_RUNNER_AMOUNTS, UNAVAILABLE_LINE,
-  clientResultLines, defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate,
+  BOOST_QUESTION, CONTINGENCY_QUESTION, FRONT_RUNNER_FOLLOW_ON, FRONT_RUNNER_TIMING, FRONT_RUNNER_TIMING_CAVEAT,
+  MAIN_LOAN_COMPLETION_LABEL, MAIN_LOAN_PAYS, boostBreakdown, boostQuestionLine, clientResultLines, contingencyQuestionLine,
+  defaultSlider, frontRunnerFloor, frontRunnerPopupLines, frontRunnerSectionHtml, frontRunnerWalk, illustrate, mainLoanPaysLine, reconcileFrontRunner, storeRaisedMainLoan,
   introModalHtml, pocketFloor, sliderAllows, sliderMax, speedModalHtml, staffFieldsVisible, staticClientCopy,
 } from '../lib/ff-front-runner.js';
 import { buildLorModel, checkLorText } from '../lib/lor-report.js';
@@ -167,8 +169,9 @@ test('client copy stays inside the compliance lines', () => {
   assert.doesNotMatch(INTRO_POPUP.highlight + INTRO_POPUP.body, /\bmonth|term length|working days/i);
   assert.equal(INTRO_POPUP.button, 'Continue');
   assert.equal(SPEED_POPUP.title, 'How fast can Front Runner complete?');
-  assert.equal(SPEED_POPUP.body, 'Typically 3 to 5 working days when everything is clean and there are no redemption delays. Redemptions are now much faster thanks to instant title downloads and our instant redemption chase.');
-  assert.equal(SPEED_POPUP.caveat, 'This is a guide only, not a guarantee. Timing, the amount available and all other details must be confirmed by the lender, and depend on valuation, legal work and the lender\'s own checks.');
+  assert.equal(SPEED_POPUP.body, FRONT_RUNNER_TIMING);
+  assert.equal(SPEED_POPUP.caveat, FRONT_RUNNER_TIMING_CAVEAT);
+  assert.match(FRONT_RUNNER_TIMING_CAVEAT, /how quickly you respond\.$/);
   assert.equal(SPEED_POPUP.button, 'Continue');
   assert.equal(LENDER_CONFIRMATION, 'Indicative only. All figures and details must be confirmed by the lender.');
   assert.equal(BUSINESS_USE_INFO, 'Front Runner is for business use: the majority of the Front Runner loan must be used for business purposes.');
@@ -177,7 +180,7 @@ test('client copy stays inside the compliance lines', () => {
   assert.equal(UNAVAILABLE_LINE, 'Over 50% LTV: Front Runner not available on these figures.');
   assert.equal(INDICATIVE_LINE, 'Indicative illustration only. Not an offer. Subject to status, valuation and lender criteria.');
   assert.doesNotMatch(copy, BANNED);
-  assert.match(copy, /3 to 5 working days/);
+  assert.match(copy, /three to five working days/);
   const source = readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8');
   assert.match(source, /PENDING_BYRON_COMPLIANCE_SIGNOFF/);
   assert.doesNotMatch(source, /KPC|Broka|12%|interest rate|FCA authorised/i);
@@ -312,6 +315,48 @@ test('a saved Yes stores the clamped amount, combined LTV, gross loan and declar
   assert.equal(validate({ front_runner: 'Yes', loan_amount: 200000, property_value: 400000, first_charge_balance: 100000, front_runner_amount: 20000, front_runner_add_contingency: 'Maybe' }, false, false).clean.front_runner_add_contingency, undefined);
   assert.equal(validate({ front_runner: 'Yes', solicitor_option: 'Panel solicitor (more historic)' }, false, false).clean.solicitor_option, 'Panel solicitor');
   assert.equal(canonicalProduct('Charlene Deals Now'), 'Now Capital');
+});
+
+test('Byron\'s boost is £223,000 without contingency and £228,000 with it', () => {
+  const plain = reconcileFrontRunner({ pocket: 30000, redemptions: 45000, mainNet: 200000, frGross: 96000, legal: 2000, contingency: 0 });
+  assert.equal(plain.frNet, 75000);
+  assert.equal(plain.cost, 21000);
+  assert.equal(plain.boostedMain, 223000);
+  const lines = boostBreakdown(plain);
+  assert.equal(lines.original, '£200,000');
+  assert.equal(lines.raised, '£223,000');
+  assert.equal(lines.cost, 'FrontRunner cost £21,000');
+  assert.equal(lines.legal, 'FrontRunner cost plus £2,000 legal allowance');
+  assert.equal(lines.equation, 'Raised main loan £223,000 = £200,000 original + £21,000 FrontRunner cost + £2,000 legal allowance');
+  const withContingency = reconcileFrontRunner({ pocket: 30000, redemptions: 45000, mainNet: 200000, frGross: 96000, legal: 2000, contingency: 5000 });
+  assert.equal(withContingency.boostedMain, 228000);
+  assert.equal(boostBreakdown(withContingency).equation, 'Raised main loan £228,000 = £200,000 original + £21,000 FrontRunner cost + £2,000 legal allowance + £5,000 contingency');
+  assert.equal(boostQuestionLine(200000), 'Would you like the main loan raised to cover the FrontRunner cost? So you still get your original £200,000.');
+  assert.equal(mainLoanPaysLine(200000, 96000), 'The main loan of £200,000 net pays off the FrontRunner gross of £96,000. All done for you, nice and easy. Just in your pocket.');
+  assert.equal(contingencyQuestionLine(5000), 'Do you also want the £5,000 contingency added?');
+  assert.equal(MAIN_LOAN_COMPLETION_LABEL, 'Main loan completion');
+  assert.equal(FRONT_RUNNER_FOLLOW_ON, 'FrontRunner is recorded as a follow-on to your main loan.');
+  const stored = storeRaisedMainLoan({
+    front_runner: 'Yes', boost_yes: 'Yes', contingency_yes: 'No',
+    loan_amount: 200000, front_runner_amount: 75000, front_runner_gross: 96000,
+    legal_allowance: 2000, contingency: 5000,
+  });
+  assert.equal(stored.raised_main_loan, 223000);
+  assert.equal(storeRaisedMainLoan({ ...stored, contingency_yes: 'Yes' }).raised_main_loan, 228000);
+  const saved = validate({
+    front_runner: 'Yes', boost_yes: 'Yes', contingency_yes: 'Yes', raised_main_loan: 1,
+    front_runner_amount: 75000, loan_amount: 200000, property_value: 400000, first_charge_balance: 100000,
+    charge_position: 'Second charge — current mortgage stays in place', second_charges: 'No', arrears: 'No',
+    legal_allowance: 2000, contingency: 5000,
+  }, false, false);
+  assert.equal(saved.clean.boost_yes, 'Yes');
+  assert.equal(saved.clean.contingency_yes, 'Yes');
+  assert.equal(saved.clean.legal_allowance, 2000);
+  applyStoredQuote(saved.clean);
+  const net = saved.clean.front_runner_amount;
+  const gross = Math.round(saved.clean.front_runner_gross);
+  assert.equal(saved.clean.raised_main_loan, 200000 + (gross - net) + 2000 + 5000);
+  assert.equal(saved.clean.boost_yes, 'Yes');
 });
 
 test('property answers and the illustration can be repeated on the lending options report in pounds', () => {

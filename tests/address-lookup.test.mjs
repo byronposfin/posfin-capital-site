@@ -361,7 +361,7 @@ describe("fact find address picker", { concurrency: 1 }, () => {
     assert.match(js, /bindSecurityAddressPicker/);
     assert.match(js, /bindPostcode\(postcode\)/);
     assert.doesNotMatch(js, /id="findAddress" style=/);
-    assert.match(readFileSync(root + "lib/ff-properties-ui.js", "utf8"), /class="btn btn-teal find-address"/);
+    assert.doesNotMatch(readFileSync(root + "lib/ff-properties-ui.js", "utf8"), /postcode|find-address/i);
 
     const typed = makeEl("security_postcode");
     bindPostcode(typed);
