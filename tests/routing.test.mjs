@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {validate,O} from '../lib/ff-schema.js';import {resolveRoute,branchVisible,BRANCH_FIELDS,routeCard,LIKELY_ROUTE_SECOND,LIKELY_ROUTE_FIRST,LIKELY_ROUTE_UNSET,LIKELY_ROUTE_CONFIRM,LIKELY_ROUTE_NOTE} from '../lib/ff-routing.js';
+import {validate,O} from '../lib/ff-schema.js';import {resolveRoute,branchVisible,BRANCH_FIELDS,routeCard,LIKELY_ROUTE_SECOND,LIKELY_ROUTE_FIRST,LIKELY_ROUTE_UNSET,LIKELY_ROUTE_CONFIRM} from '../lib/ff-routing.js';
 test('Residential leads the list; inactive branches never survive save or resume normalization',()=>{
  assert.equal(O.asset_type[0],'Residential');assert.equal(O.asset_type.filter(a=>a==='Residential').length,1);
  const a={asset_type:'Land with Planning',residential_type:'House',site_current_use:'Bare land',funding_build:'Yes',planning_status:'Full',planning_references:'SYNTHETIC-PLAN',consent_implemented:'No',planning_expiry:'2027-12-31'};
@@ -16,7 +16,7 @@ test('Land, habitable dwelling, build funding and general product routes match r
  assert.match(second, /Main bridging finance/);
  assert.match(second, new RegExp(LIKELY_ROUTE_SECOND.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
  assert.match(second, new RegExp(LIKELY_ROUTE_CONFIRM.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
- assert.match(second, /not an eligibility decision or an offer/);
+ assert.doesNotMatch(second, /not an eligibility decision or an offer/);
  assert.equal(second.includes('data-charge="second"'), true);
  assert.doesNotMatch(second, /first- or second-charge borrowing/);
  const first=routeCard({charge_position:'First charge — replacing/clearing the current lender'});
@@ -27,7 +27,7 @@ test('Land, habitable dwelling, build funding and general product routes match r
  assert.match(unset, new RegExp(LIKELY_ROUTE_UNSET.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
  assert.equal(unset.includes('data-charge="unset"'), true);
  assert.match(routeCard({charge_position:'Not sure — please advise'}), new RegExp(LIKELY_ROUTE_UNSET.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
- assert.match(LIKELY_ROUTE_NOTE, /not an eligibility decision or an offer/);
+ assert.doesNotMatch(second + first + unset, /Placed|broker portal|interest rate|\b90\s+days\b/i);
  const farm=BRANCH_FIELDS.find(f=>f.key==='farm_working');
  assert.equal(branchVisible(farm,{asset_type:'Residential',includes_farmland:'Yes'}),true);
  assert.equal(branchVisible(farm,{asset_type:'Residential',includes_farmland:'No'}),false);
