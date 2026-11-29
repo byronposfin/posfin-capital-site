@@ -6,7 +6,7 @@ import { routeCard, LIKELY_ROUTE_SECOND, LIKELY_ROUTE_SECOND_IN_TERM, LIKELY_ROU
 import { addressIsConfirmed } from "../lib/ff-address-picker.js";
 import { priceNhf } from "../lib/ff-frontrunner-pricing.js";
 import { frontRunnerDiagramHtml, renderLoanScenarios, renderRequirementsLetter } from "../lib/ff-front-runner.js";
-import { LIZZIE_CALL_LINE, LIZZIE_LATER_LINE, LIZZIE_LINE, PURPOSE_CHIPS, purposeStoryHtml, storyFromAnswers } from "../lib/ff-story.js";
+import { LIZZIE_CALL_HTML, LIZZIE_CALL_LINE, LIZZIE_LATER_LINE, LIZZIE_LINE, PURPOSE_CHIPS, applyChip, planFromTypedHeadline, purposeStoryHtml, storyFromAnswers } from "../lib/ff-story.js";
 import { buildLorModel, lorSnapshot } from "../lib/lor-report.js";
 
 test("the route follows first charge, second charge, and a mortgage still in term", () => {
@@ -76,6 +76,13 @@ test("a chosen address is confirmed once, and the Front Runner hero keeps typica
   assert.equal(LIZZIE_LINE, "I'm Lizzie, I'll guide you through this.");
   assert.equal(LIZZIE_CALL_LINE, "I'm just going to call you now on your phone.");
   assert.equal(LIZZIE_LATER_LINE, "Not a good time? Call me later");
+  assert.match(LIZZIE_CALL_HTML, /id="lizzieCallContinue"/);
+  assert.match(form, /lizzieCallContinue/);
+  assert.match(form, /activeElement===slider\) slider\.dataset\.pocketSet="1"/);
+  assert.equal(applyChip("purpose", "Refinance / repay existing lender", "Refinance").headline, "Refinance");
+  assert.equal(applyChip("exit", "Other", "Something else").headline, "Something else");
+  assert.equal(planFromTypedHeadline("", "A family gift"), "Other");
+  assert.equal(planFromTypedHeadline("Sale of the security property (preferred)", "Sell soon"), "Sale of the security property (preferred)");
   assert.match(readFileSync(new URL("../api/factfind.js", import.meta.url), "utf8"), /lizzie_call_preview/);
   assert.match(readFileSync(new URL("../api/factfind.js", import.meta.url), "utf8"), /called: false/);
 });

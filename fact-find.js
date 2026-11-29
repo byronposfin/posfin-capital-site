@@ -5,7 +5,7 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
 import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-summary";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, addressIsConfirmed, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-polish";
-import { LIZZIE_CALL_HTML, LIZZIE_INTRO_HTML, bindStory, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-polish";
+import { LIZZIE_CALL_HTML, LIZZIE_INTRO_HTML, bindStory, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-review";
 import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-frnet";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
@@ -208,6 +208,7 @@ seedAddress();
 bindStory(document);
 mountLizzieVideo(document);
 $("#ff").insertAdjacentHTML("beforeend", LIZZIE_CALL_HTML);
+document.getElementById("lizzieCallContinue")?.addEventListener("click", ()=>{ const root=document.getElementById("lizzieCall"); if(root) root.hidden=true; });
 document.getElementById("lizzieLater")?.addEventListener("click", ()=>{ const form=document.getElementById("lizzieLaterForm"); if(form) form.hidden=false; });
 document.getElementById("lizzieLaterSave")?.addEventListener("click", async ()=>{
   const when=document.getElementById("lizzie_call_later")?.value||"";
@@ -665,6 +666,7 @@ function syncFrontRunner(){
       slider.min=String(floor);
       slider.max=String(Math.max(floor, cap));
       slider.step="1000";
+      if(document.activeElement===slider) slider.dataset.pocketSet="1";
       let current=money(slider.value);
       const entered=Number.isFinite(current) && slider.dataset.pocketSet==="1";
       if(!entered || current<floor || current>Number(slider.max)){
