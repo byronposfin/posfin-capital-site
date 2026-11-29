@@ -119,7 +119,9 @@ test('Front Runner pocket is added on top of redemptions and is not a standalone
   assert.equal(alone.clean.front_runner_cash_to_borrower, undefined);
   assert.equal(alone.clean.loan_amount, undefined);
   const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
-  assert.match(page, /Typically a £250 on-account deposit to open the file/);
+  assert.match(page, /£100 to £250 on account to open the file is typical, with the balance paid from the loan proceeds upon successful completion\. Solicitor fees typically start from around £1,500\. Our main panel firm for most deals is Ackroyds\./);
+  assert.doesNotMatch(page, /Lark/);
+  assert.doesNotMatch(page, /<p class="why">Solicitor fees typically start from around £1,500\.<\/p>/);
   assert.match(page, /autocomplete="new-password"/);
   assert.match(page, /posfin_sec_line/);
   assert.doesNotMatch(page, /Net loan:|Gross loan:/);
