@@ -25,11 +25,14 @@ test('BROKA applicant, experience, bedrooms and rental answers are required', ()
   assert.equal(missing.errors.rental_status, 'Required');
   const young = validate({ ...base, applicant_dob: '2015-01-01' }, true, false);
   assert.match(young.errors.applicant_dob, /18 or over/);
-  const joint = validate({ ...base, ownership: 'Joint with spouse or partner' }, true, false);
-  assert.equal(joint.errors.applicant_2_dob, 'Required');
+  const joint = validate({ ...base, ownership: 'Joint with spouse or partner', applicant_2_dob: '1982-06-01' }, true, false);
+  assert.equal(joint.errors.applicant_2_dob, undefined);
+  assert.equal(joint.clean.applicant_2_dob, undefined);
+  assert.equal(joint.clean.ownership, 'Joint with spouse or partner');
+  assert.equal(joint.clean.joint_owner_details_pending, true);
   const letOut = validate({ ...base, rental_status: 'Let' }, true, false);
   assert.match(letOut.errors.rental_income_monthly, /monthly rent/);
-  const ok = validate({ ...base, rental_status: 'Let', rental_income_monthly: '1200', ownership: 'Joint with spouse or partner', applicant_2_dob: '1982-06-01' }, true, false);
+  const ok = validate({ ...base, rental_status: 'Let', rental_income_monthly: '1200', ownership: 'Joint with spouse or partner' }, true, false);
   assert.equal(ok.errors.applicant_dob, undefined);
   assert.equal(ok.errors.rental_income_monthly, undefined);
   assert.equal(ok.clean.rental_income_monthly, 1200);

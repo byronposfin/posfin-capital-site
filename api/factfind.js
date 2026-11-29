@@ -82,6 +82,7 @@ function publicLandAnswers(clean) {
   const copy = { ...clean };
   delete copy.applicant_dob;
   delete copy.applicant_2_dob;
+  delete copy.joint_owner_dob;
   return copy;
 }
 function stampSpine(clean) {

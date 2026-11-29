@@ -41,9 +41,12 @@ test('date of birth is a real past date and the applicant is 18 or over', () => 
   assert.match(validate({ ...adult, applicant_dob: '2015-06-01' }, true, false).errors.applicant_dob, /18 or over/);
   const joint = validate({ ...adult, ownership: 'Joint with spouse or partner', applicant_2_dob: '1982-06-01' }, true, false);
   assert.equal(joint.errors.applicant_2_dob, undefined);
-  assert.equal(joint.clean.applicant_2_dob, '1982-06-01');
-  const dropped = validate({ ...adult, ownership: 'Personal name — sole owner', applicant_2_dob: '1982-06-01' }, true, false);
+  assert.equal(joint.clean.applicant_2_dob, undefined);
+  assert.equal(joint.clean.joint_owner_details_pending, true);
+  const dropped = validate({ ...adult, ownership: 'Personal name — sole owner', applicant_2_dob: '1982-06-01', joint_owner_name: 'Sam Example', joint_owner_dob: '1982-06-01' }, true, false);
   assert.equal(dropped.clean.applicant_2_dob, undefined);
+  assert.equal(dropped.clean.joint_owner_details_pending, undefined);
+  assert.equal(dropped.clean.joint_owner_name, undefined);
 });
 
 test('a TEST name is still detected when phone and date of birth are ordinary', () => {

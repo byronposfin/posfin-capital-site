@@ -57,12 +57,31 @@ test('a saved lead keeps one lender, a real phone, lease flag, home, AST and exp
   assert.equal(validate({ asset_type: 'Residential', property_tenure: 'Leasehold', lease_years_remaining: '79' }, false, false).clean.lease_extension_flag, true);
   const home = validate({
     asset_type: 'Residential', purpose: 'Property purchase', security_address: '53, CHESILTON ROAD, LONDON, SW6 5AA',
+    security_postcode: 'SW6 5AA',
     home_same_as_security: 'Yes', rental_status: 'Let', ast_available: 'No',
     property_first_charge_status: 'Mortgage expired', first_charge_expiry_month: '2024-06',
     property_second_charge_lender: 'Barclays', second_charge_lender: 'HMRC charge', second_charges: 'Yes', second_charge_balance: 1000,
     first_charge_status: 'In arrears',
   }, false, false);
   assert.equal(home.clean.home_address, '53, CHESILTON ROAD, LONDON, SW6 5AA');
+  assert.equal(home.clean.home_postcode, 'SW6 5AA');
+  assert.equal(home.clean.property_style, 'Detached');
+  assert.equal(home.clean.includes_farmland, 'No');
+  const chosen = validate({ asset_type: 'Residential', property_style: 'Terraced', includes_farmland: 'Yes' }, false, false);
+  assert.equal(chosen.clean.property_style, 'Terraced');
+  assert.equal(chosen.clean.includes_farmland, 'Yes');
+  const commercial = validate({ asset_type: 'Office' }, false, false);
+  assert.equal(commercial.clean.property_style, undefined);
+  const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
+  assert.match(page, /property_style"\?"Detached"/);
+  assert.match(page, /includes_farmland"\?"No"/);
+  assert.doesNotMatch(page, /type="month"/);
+  assert.match(page, /id="first_charge_expiry_month_month"/);
+  assert.match(page, /id="first_charge_expiry_month_year"/);
+  const propertyBlock = page.slice(page.indexOf('The property'), page.indexOf('The loan'));
+  assert.match(propertyBlock, /security_postcode/);
+  assert.match(propertyBlock, /security_address/);
+  assert.doesNotMatch(page.slice(page.indexOf('The loan')), /"security_postcode"/);
   assert.equal(home.clean.ast_available, 'No');
   assert.equal(home.clean.first_charge_expiry_month, '2024-06');
   assert.equal(home.clean.second_charge_lender, 'HMRC charge');
