@@ -16,6 +16,7 @@ import {
   writeMeetingProgress,
 } from '../lib/command-dashboard.js';
 import { meetingById, meetingsPayload, normaliseProgress, presentMeeting } from '../lib/meetings.js';
+import { adminMaySeeGrokUsage, loadGrokUsage } from '../lib/grok-usage.js';
 import { loadSeatUsage } from '../lib/seat-usage.js';
 import { renderCommandLogin, renderCommandMessage, renderCommandPage } from '../lib/command-page.js';
 
@@ -135,6 +136,17 @@ export async function handleCommandDashboard(req, res, deps = {}) {
         return sendJson(res, 200, loadSeatUsage());
       } catch {
         return sendJson(res, 503, { error: 'The seat usage snapshot could not be read.' });
+      }
+    }
+
+    if (req.method === 'GET' && action === 'grok-usage') {
+      if (!adminMaySeeGrokUsage(actor)) {
+        return sendJson(res, 403, { error: 'Grok Bot usage is limited to the admin seat.' });
+      }
+      try {
+        return sendJson(res, 200, loadGrokUsage());
+      } catch {
+        return sendJson(res, 503, { error: 'The Grok Bot usage snapshot could not be read.' });
       }
     }
 

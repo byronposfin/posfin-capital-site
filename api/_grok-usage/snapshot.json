@@ -1,0 +1,28 @@
+{
+  "schema": "posfin.grok-bot-usage.v1",
+  "version": 1,
+  "edit": "Hand-maintained Grok Bot usage for the admin Command Dashboard. Edit this file to change the panel. There is no API feed. Remaining is shown from remaining_percent. The countdown uses resets_at (Europe/Paris). The visible reset sentence is resets_label. The visible stamp is updated_label. A trend day with so_far true is labelled so far. Do not write token counts, API keys, or secrets.",
+  "updated_at": "2026-11-29T11:59:00+01:00",
+  "updated_timezone": "Europe/Paris",
+  "updated_label": "29 Nov 2026 11:59 Paris",
+  "plan": {
+    "name": "Ultra",
+    "weekly_limit_used_percent": 93.8,
+    "remaining_percent": 6.2,
+    "resets_at": "2026-12-04T10:48:00+01:00",
+    "resets_timezone": "Europe/Paris",
+    "resets_label": "Friday 4 December 2026 at 10:48 Paris time",
+    "on_demand": false,
+    "on_demand_note": "managed by team admin"
+  },
+  "trend": {
+    "label": "7-day share trend",
+    "days": [
+      { "date": "2026-11-25", "percent": 16 },
+      { "date": "2026-11-26", "percent": 38 },
+      { "date": "2026-11-27", "percent": 28 },
+      { "date": "2026-11-28", "percent": 14 },
+      { "date": "2026-11-29", "percent": 4, "so_far": true }
+    ]
+  }
+}
