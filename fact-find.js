@@ -5,11 +5,11 @@ import { renderProperties } from "/lib/ff-properties.js?v=20261128-checklist";
 import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-frsplit";
-import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-checklist";
+import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-breakdown";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
 import * as S from "/lib/ff-schema.js?v=20261129-frcharge";
-import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, POCKET_MIN, defaultSlider, frontRunnerDiagramHtml, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-payout";
+import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, POCKET_MIN, defaultSlider, frontRunnerDiagramHtml, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-calc";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-frcharge";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
@@ -503,11 +503,35 @@ function syncFrontRunner(){
 function walkKey(picture){
   return [picture?.redemptions, picture?.cashToBorrower, picture?.netLoan].join("|");
 }
+function paintRedemptionSplit(picture){
+  const set=(id, text)=>{ const el=document.getElementById(id); if(el) el.textContent=text||""; };
+  const breakdown=redemptionBreakdown(collect());
+  const redemptions=picture && Number.isFinite(picture.redemptions) ? Math.round(picture.redemptions) : breakdown.total;
+  const pocket=picture && Number.isFinite(picture.cashToBorrower) ? Math.round(picture.cashToBorrower) : null;
+  if(!Number.isFinite(redemptions)){ set("frClears",""); set("frClearsItems",""); set("frPocket",""); return; }
+  set("frClears", `Clears mandatory redemptions: ${roundedPounds(redemptions)}`);
+  const sum=breakdown.items.reduce((n,item)=>n+item.amount,0);
+  set("frClearsItems", breakdown.items.length && sum===redemptions ? breakdown.items.map(item=>`${item.label} ${roundedPounds(item.amount)}`).join(" + ") : "");
+  set("frPocket", Number.isFinite(pocket) ? `In your pocket: ${roundedPounds(pocket)}` : "");
+  if(Number.isFinite(pocket) && Number.isFinite(redemptions)){
+    set("frReminder", `You're receiving ${roundedPounds(redemptions + pocket)} in total: ${roundedPounds(redemptions)} clears your redemptions and ${roundedPounds(pocket)} goes in your pocket.`);
+  }
+}
 function paintFrontRunnerWalk(picture, gross, available){
   const set=(id, text)=>{ const el=document.getElementById(id); if(el) el.textContent=text||""; };
+  paintRedemptionSplit(available ? picture : null);
+  const calc=document.getElementById("frCalcPocket");
+  const source=document.getElementById("front_runner_amount");
+  if(calc && source){
+    calc.min=source.min||"0";
+    calc.max=source.max||calc.max;
+    calc.step=source.step||"1000";
+    if(document.activeElement!==calc) calc.value=source.value;
+  }
   if(!available || !picture || !Number.isFinite(gross)){
     set("frNetFig", available && picture ? roundedPounds(picture.frontRunnerTotal) : "");
     set("frGrossFig", "to confirm");
+    set("frCost", "");
     set("frBalance", "");
     set("frRaise", "");
     set("frRaiseFigures", "");
@@ -524,9 +548,12 @@ function paintFrontRunnerWalk(picture, gross, available){
   if(!sums) return;
   set("frNetFig", roundedPounds(sums.frNet));
   set("frGrossFig", roundedPounds(sums.frGross));
-  set("frBalance", roundedPounds(sums.balance));
+  set("frCost", `Gross ${roundedPounds(sums.frGross)}. Cost ${roundedPounds(sums.cost)}.`);
+  set("frReminder", `You're receiving ${roundedPounds(sums.frNet)} in total: ${roundedPounds(sums.redemptions)} clears your redemptions and ${roundedPounds(sums.pocket)} goes in your pocket.`);
+  set("frMainPays", `Your main loan of ${roundedPounds(sums.mainNet)} net pays off the Front Runner gross of ${roundedPounds(sums.frGross)}, all done for you, nice and easy.`);
+  set("frBalance", roundedPounds(sums.completionBalance));
   set("frRaise", `Would you like the main loan raised to cover the Front Runner cost so you still get your original ${roundedPounds(sums.original)}?`);
-  set("frRaiseFigures", `No: you receive ${roundedPounds(sums.balance)}. Yes: the main loan would be ${roundedPounds(sums.raisedMain)}.`);
+  set("frRaiseFigures", `No: balance to you at completion ${roundedPounds(sums.completionBalance)}. Yes: the main loan would be ${roundedPounds(sums.mainNet + sums.frGross)}.`);
 }
 let quotedGross=null, quotedFor="";
 let quoteSerial=0, quoteTimer=0;
@@ -576,6 +603,13 @@ function mountFrontRunner(){
   stepEl.append(holder.firstElementChild);
   document.body.insertAdjacentHTML("beforeend", introModalHtml()+speedModalHtml()+frontRunnerDiagramHtml());
   document.getElementById("openFrontRunnerDiagram")?.addEventListener("click", ()=>openDiagram());
+  document.getElementById("frCalcPocket")?.addEventListener("input", ()=>{
+    const slider=document.getElementById("front_runner_amount");
+    const calc=document.getElementById("frCalcPocket");
+    if(!slider || !calc) return;
+    slider.value=calc.value;
+    slider.dispatchEvent(new Event("input",{bubbles:true}));
+  });
   document.getElementById("declared")?.addEventListener("change", onDeclaredChange);
   loadStaffProducts();
 }

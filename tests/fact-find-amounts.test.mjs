@@ -6,6 +6,7 @@ import { normaliseUkMobile } from '../lib/ff-uk.js';
 import { PINNED_SECOND_CHARGES, canonicalSecondChargeName, lenderGroups, lenderNames, loanAmountProblem, loanAmountSteps } from '../lib/ff-choices.js';
 import { frontRunnerWalk, illustrate, reconcileFrontRunner } from '../lib/ff-front-runner.js';
 import { priceNhf } from '../lib/ff-frontrunner-pricing.js';
+import { redemptionBreakdown } from '../lib/ff-finance.js';
 
 test('the amount the borrower wants to receive starts at £100,000 in £5,000 steps', () => {
   const steps = loanAmountSteps();
@@ -125,4 +126,47 @@ test('Front Runner pocket is added on top of redemptions and is not a standalone
   assert.match(page, /autocomplete="new-password"/);
   assert.match(page, /posfin_sec_line/);
   assert.doesNotMatch(page, /Net loan:|Gross loan:/);
+});
+
+test('Front Runner redemptions are itemised from the charges and add up to the net', () => {
+  const answers = {
+    charge_position: 'Second charge — current mortgage stays in place',
+    first_charge_balance: 300000,
+    first_charge_status: 'In arrears',
+    arrears: 'Yes',
+    first_charge_arrears_amount: 5000,
+    arrears_included_in_balance: 'Balance includes arrears',
+    second_charges: 'Yes',
+    second_charge_balance: 40000,
+    second_charge_lender: 'HMRC charge',
+    loan_amount: 200000,
+    property_value: 400000,
+    legal_buffer: 0,
+    contingency_buffer: 0,
+    redemption_structure: 'Add on top of requested amount',
+  };
+  const breakdown = redemptionBreakdown(answers);
+  const pocket = 20000;
+  assert.equal(breakdown.total, 45000);
+  assert.equal(breakdown.items.reduce((sum, item) => sum + item.amount, 0), breakdown.total);
+  assert.deepEqual(breakdown.items.map((item) => [item.label, item.amount]), [
+    ['Second charge (HMRC charge)', 40000],
+    ['mortgage arrears', 5000],
+  ]);
+  const picture = illustrate({
+    propertyValue: 400000, firstCharge: 100000, frontRunnerNet: pocket,
+    redemptions: breakdown.total, netAsk: 200000, legalAllowance: 0, contingency: 0,
+  });
+  assert.equal(picture.frontRunnerTotal, breakdown.total + pocket);
+  assert.equal(picture.frontRunnerTotal, 65000);
+  const gross = Math.round(priceNhf(65000, 3).gross);
+  const cost = gross - 65000;
+  const balance = 200000 - gross;
+  assert.equal(cost, gross - picture.frontRunnerTotal);
+  assert.equal(balance, 200000 - gross);
+  assert.equal(45000 + pocket, picture.frontRunnerTotal);
+  const shown = reconcileFrontRunner({ pocket, redemptions: 45000, mainNet: 200000, frGross: priceNhf(65000, 3).gross });
+  assert.equal(shown.completionBalance, shown.mainNet - shown.frGross);
+  assert.equal(shown.cost, shown.frGross - shown.frNet);
+  assert.doesNotMatch(`${cost} ${balance}`, /%/);
 });
