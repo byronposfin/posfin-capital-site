@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validate } from '../lib/ff-schema.js';
+import { FIELDS, validate } from '../lib/ff-schema.js';
 import { fundsNeededLine } from '../lib/ff-front-runner.js';
 import { EXIT_NOTE_HTML, exitStoryHtml, purposeStoryHtml } from '../lib/ff-story.js';
-import { SPEECH_LANG, SPEECH_LABEL, bindSpeech, speechButtonHtml } from '../lib/ff-speech.js';
+import { SPEECH_LANG, SPEECH_LABEL, SPEECH_TAKE_HINT, bindSpeech, speechButtonHtml } from '../lib/ff-speech.js';
 
 test('button choices keep the stored values the rest of the form already uses', () => {
   const saved = validate({
@@ -82,13 +82,66 @@ test('the exit note is a skippable pop-up and the old next step is gone', () => 
   assert.doesNotMatch(page, /credit_profile: pair|credit_events: pair/);
   assert.equal(validate({ missed_payments: 'Two or more' }, false, false).clean.missed_payments, 'Two or more');
   assert.match(page, /contact_pref: pair\(O\.contact_pref\)/);
-  assert.match(page, /speechButtonHtml\(k\)/);
+  assert.match(page, /speechButtonHtml\(k, f\.max === 1000 \? \{ hint: true \} : undefined\)/);
   assert.equal(validate({ contact_pref: 'Weekends' }, false, false).clean.contact_pref, 'Weekends');
+});
+
+test('one-line spoken answers keep 1,000 characters, and the longer boxes say how long a take lasts', () => {
+  assert.equal(FIELDS.purpose_headline.max, 1000);
+  assert.equal(FIELDS.exit_headline.max, 1000);
+  assert.equal(FIELDS.purpose_detail.max, 1000);
+  assert.equal(FIELDS.purpose_care.max, 1000);
+  assert.equal(FIELDS.purpose_pain.max, 1000);
+  assert.equal(FIELDS.exit_detail.max, 1000);
+  assert.equal(FIELDS.notes.max, 1000);
+  assert.equal(FIELDS.credit_events_details.max, 1000);
+  assert.equal(FIELDS.exit_plan_other.max, 500);
+  assert.equal(FIELDS.restriction_details.max, 500);
+  const thousand = 'x'.repeat(1000);
+  assert.equal(thousand.length, 1000);
+  const kept = validate({ purpose_headline: thousand, exit_headline: thousand }, false, false);
+  assert.equal(kept.clean.purpose_headline, thousand);
+  assert.equal(kept.clean.exit_headline, thousand);
+  assert.equal(kept.clean.raw_answers.purpose_headline, thousand);
+  assert.equal(kept.clean.raw_answers.exit_headline, thousand);
+  const cut = validate({ purpose_headline: `${thousand}x`, exit_headline: `${thousand}y` }, false, false);
+  assert.equal(cut.clean.purpose_headline, thousand);
+  assert.equal(cut.clean.exit_headline, thousand);
+  const purpose = purposeStoryHtml();
+  const exit = exitStoryHtml();
+  assert.match(purpose, /id="purpose_headline" maxlength="1000"/);
+  assert.match(exit, /id="exit_headline" maxlength="1000"/);
+  assert.doesNotMatch(purpose, /maxlength="160"/);
+  assert.doesNotMatch(exit, /maxlength="160"/);
+  assert.doesNotMatch(purpose, /tap-speak-hint-purpose_headline/);
+  assert.doesNotMatch(exit, /tap-speak-hint-exit_headline/);
+  for (const id of ['purpose_detail', 'purpose_care', 'purpose_pain']) {
+    assert.match(purpose, new RegExp(`aria-describedby="tap-speak-hint-${id}"`));
+    assert.match(purpose, new RegExp(`id="tap-speak-hint-${id}"[^>]*>${SPEECH_TAKE_HINT}`));
+    assert.match(purpose, new RegExp(`id="${id}" maxlength="1000"`));
+  }
+  assert.match(EXIT_NOTE_HTML, /aria-describedby="tap-speak-hint-exit_detail"/);
+  assert.match(EXIT_NOTE_HTML, new RegExp(`id="tap-speak-hint-exit_detail"[^>]*>${SPEECH_TAKE_HINT}`));
+  assert.match(EXIT_NOTE_HTML, /id="exit_detail" maxlength="1000"/);
+  assert.equal(SPEECH_TAKE_HINT, 'Up to 30 seconds per take.');
+  const hinted = speechButtonHtml('notes', { hint: true });
+  assert.match(hinted, /aria-describedby="tap-speak-hint-notes"/);
+  assert.match(hinted, /id="tap-speak-hint-notes"/);
+  assert.match(hinted, /Up to 30 seconds per take\./);
+  assert.match(hinted, /hidden/);
+  const plain = speechButtonHtml('restriction_details');
+  assert.doesNotMatch(plain, /tap-speak-hint|Up to 30 seconds/);
+  const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
+  assert.match(page, /speechButtonHtml\(k, f\.max === 1000 \? \{ hint: true \} : undefined\)/);
+  const style = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
+  assert.match(style, /\.tap-speak-hint\{[^}]*color:var\(--muted\)/);
+  assert.match(style, /@media\(max-width:640px\)\{\.tap-speak-row\{flex-direction:column/);
 });
 
 test('speech buttons stay hidden until the browser can listen', () => {
   assert.match(speechButtonHtml('notes'), /Tap to speak/);
   assert.match(speechButtonHtml('notes'), /hidden/);
+  assert.doesNotMatch(speechButtonHtml('notes'), /Up to 30 seconds/);
   const button = { dataset: { tapFor: 'notes' }, hidden: true, classList: { add() {}, remove() {} }, setAttribute() {}, addEventListener() {}, querySelector() { return { textContent: '' }; } };
   const field = { id: 'notes', value: 'Hello', maxLength: 20, dispatchEvent() {} };
   const doc = {
@@ -106,6 +159,25 @@ test('speech buttons stay hidden until the browser can listen', () => {
   assert.equal(bound.supported, true);
   assert.equal(bound.bound, 1);
   assert.equal(button.hidden, false);
+  const hint = { hidden: true };
+  const wrap = { hidden: true, querySelector(sel) { return sel === '.tap-speak-hint' ? hint : null; } };
+  const hintedButton = {
+    dataset: { tapFor: 'purpose_detail' },
+    hidden: true,
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    addEventListener() {},
+    querySelector() { return { textContent: '' }; },
+    closest(sel) { return sel === '.tap-speak-wrap' ? wrap : null; },
+  };
+  const detail = { id: 'purpose_detail', value: '', maxLength: 1000, dispatchEvent() {} };
+  bindSpeech({
+    getElementById(id) { return id === 'purpose_detail' ? detail : null; },
+    querySelectorAll() { return [hintedButton]; },
+  }, { webkitSpeechRecognition: FakeRecognition });
+  assert.equal(hintedButton.hidden, false);
+  assert.equal(wrap.hidden, false);
+  assert.equal(hint.hidden, false);
   assert.equal(SPEECH_LANG, 'en-GB');
   assert.equal(SPEECH_LABEL, 'Tap to speak');
 });
