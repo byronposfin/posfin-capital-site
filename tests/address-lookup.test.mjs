@@ -361,7 +361,7 @@ describe("fact find address picker", { concurrency: 1 }, () => {
     assert.match(js, /bindSecurityAddressPicker/);
     assert.match(js, /bindPostcode\(postcode\)/);
     assert.doesNotMatch(js, /id="findAddress" style=/);
-    assert.match(readFileSync(root + "lib/ff-properties-ui.js", "utf8"), /class="btn btn-teal find-address"/);
+    assert.doesNotMatch(readFileSync(root + "lib/ff-properties-ui.js", "utf8"), /postcode|find-address/i);
 
     const typed = makeEl("security_postcode");
     bindPostcode(typed);
@@ -413,6 +413,24 @@ describe("fact find address picker", { concurrency: 1 }, () => {
     assert.equal(ui.postcode.classList.contains("bad"), false);
     assert.equal(ui.postcodeError.textContent, "");
     assert.match(ui.message.textContent, /Address added/);
+  });
+
+  test("the chosen list row is the stored security address, including a nearby house number", async () => {
+    const ui = mount(async () => ({
+      ok: true,
+      json: async () => ({
+        addresses: [
+          { address: "23, CHESILTON ROAD, LONDON, SW6 5AA" },
+          { address: "53, CHESILTON ROAD, LONDON, SW6 5AA" },
+        ],
+      }),
+    }));
+    ui.postcode.value = "SW6 5AA";
+    await ui.picker.find();
+    ui.choices.value = "1";
+    ui.choices.dispatchEvent({ type: "change" });
+    assert.equal(ui.address.value, "53, CHESILTON ROAD, LONDON, SW6 5AA");
+    assert.notEqual(ui.address.value, "23, CHESILTON ROAD, LONDON, SW6 5AA");
   });
 
   test("keeps manual entry guided when the provider is down or the postcode is invalid", async () => {

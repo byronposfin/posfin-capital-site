@@ -1,16 +1,19 @@
 import {createLandJourney} from '/lib/ff-land-ui.js';
 import {isLand} from '/lib/ff-land.js';
-import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261128-checklist";
-import { renderProperties } from "/lib/ff-properties.js?v=20261128-checklist";
-import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
+import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261129-portfolio";
+import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
+import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-summary";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
-import { FINDER_MARKUP, bindSecurityAddressPicker } from "/lib/ff-address-picker.js?v=20261120-address";
-import { money, renderScorecard } from "/lib/ff-finance.js?v=20261128-checklist";
-import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
-import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
-import * as S from "/lib/ff-schema.js?v=20261128-frontrunner";
-import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, defaultSlider, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-feefloor";
-import { loanAmountSteps, nearestLoanStep, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261128-checklist";
+import { FINDER_MARKUP, addressIsConfirmed, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-polish";
+import { EXIT_NOTE_HTML, LIZZIE_CALL_HTML, LIZZIE_IDLE_MS, LIZZIE_INTRO_HTML, bindStory, exitNoteShouldOpen, exitStoryHtml, mountLizzieVideo, purposeStoryHtml } from "/lib/ff-story.js?v=20261129-exitnote2";
+import { bindSpeech, speechButtonHtml } from "/lib/ff-speech.js?v=20261129-speak";
+import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-frnet";
+import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
+import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from "/lib/ff-save-queue.js?v=20261129-backstep";
+import * as S from "/lib/ff-schema.js?v=20261129-choices";
+import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, pocketDefault, chosenPocket, pocketHeadline, boostBreakdown, boostQuestionLine, contingencyQuestionLine, costNoteLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerDue, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, loanScenarios, mainLoanPaysLine, pounds, receiveBreakdownLine, reconcileFrontRunner, routeComparisonHtml, boostYesOption, boostNoOption, renderLoanScenarios, renderRequirementsLetter, roundedFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-routes2";
+import { scorecardTitle } from "/lib/ff-product-label.js?v=20261129-product";
+import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, CHARGE_STATUS, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
 if(!a){a={landing_path:location.pathname,referrer:document.referrer&&new URL(document.referrer).host!==location.host?document.referrer:""};}
@@ -19,43 +22,48 @@ sessionStorage.setItem(K,JSON.stringify(a));}catch(e){}})();
 
 const O = S.O, F = S.FIELDS;
 const CAL = "https://calendly.com/byron-hill/posfin-bridging-finance-consultation-30-min-byron";
-let testMode = true; // until /api/factfind health says otherwise
+let testMode = false;
+let showTestBanner = false;
 const STEPS = [
  {t:"About you", s:"Your contact details and who owns the property.", f:[
   ["full_name","Full name *",{ac:"off",ph:""}],["phone","Phone *",{ph:"07700 900000",ac:"tel"}],
   ["email","Email *",{ph:"name@example.com",full:1}],
   ["applicant_dob","Date of birth *",{full:1,why:"Day, month and year. Applicants need to be 18 or over."}],
   ["asset_type","Security type *",{}],["ownership","Who owns the property? *",{}],
-  ["applicant_2_dob","Date of birth *",{full:1,why:"Second applicant. Day, month and year. Each applicant needs to be 18 or over."}],
   ["company_name","Company name (if a company owns it)",{full:1}],
   ["property_experience","Property experience *",{full:1,why:"Lenders use how many properties you have owned or developed."}],
   ["test_mode_ack","I understand this is a PREVIEW form and I am using made-up details only *",{full:1,test:1}]]},
  {t:"The property", s:"The security, its value and how it is used.", f:[
   ["residential_type","Residential type",{}],
-  ["security_postcode","Security postcode *",{full:1,ph:"SW1A 1AA"}],["security_address","Security address",{full:1,ph:"Select an address above or enter it manually"}],["property_value","Estimated property value *",{ph:"£500,000"}],
+  ["security_postcode","Security postcode *",{full:1,ph:"SW1A 1AA"}],["security_address","Security address (property being borrowed against)",{full:1,ph:"Building number and street"}],
+  ["home_same_as_security","Is your home address the same as the security address above?",{full:1}],
+  ["home_address","Your home / residential address",{full:1,ph:"Building number and street"}],
+  ["home_postcode","Home postcode",{full:1,ph:"SW1A 1AA"}],
+  ["property_value","Estimated property value *",{ph:"£500,000"}],
   ["bedrooms","Number of bedrooms *",{why:"Lenders need this to price your loan quickly."}],
   ["bathrooms","Number of bathrooms",{}],["reception_rooms","Number of reception rooms",{}],
   ["garden","Garden",{}],["parking","Parking",{}],["parking_spaces","How many cars?",{}],
   ["square_footage","Floor area (optional)",{full:1}],
-  ["property_first_charge_status","First Charge Status",{}],["property_second_charge_lender","Second Charge Lender",{}],
+  ["property_first_charge_status","First charge status *",{}],["first_charge_expiry_month","When did it expire?",{full:1}],
   ["property_tenure","Tenure",{}],["lease_years_remaining","Years remaining on the lease",{}],
   ["rental_status","Is the property let? *",{why:"Lenders need the monthly rent when the property is let. Choose Not let if nobody pays rent."}],
+  ["ast_available","Do you have an AST (Assured Shorthold Tenancy) agreement in place or available?",{full:1,why:"It may be requested later, so please have it ready if you have one."}],
   ["rental_income_monthly","Monthly rental income *",{ph:"£1,200",why:"The rent received each month, in whole pounds."}]]},
  {t:"The loan", s:"Amount, purpose and how soon you need the funds.", f:[
-  ["loan_amount","Amount requested *",{ph:"£250,000",full:1}],["loan_basis","What does this amount mean?",{full:1}],["purpose","Purpose *",{}],["timescale","When do you need the funds? *",{}],["charge_position","Charge position *",{}],
+  ["loan_amount","Amount you want to receive *",{ph:"£250,000",full:1,why:"This is the amount you want in your pocket. Mandatory redemptions are added on top. Minimum £100,000, in £5,000 steps."}],["loan_basis","What does this amount mean?",{full:1}],["purpose","Purpose *",{}],["timescale","When do you need the funds? *",{}],["charge_position","Charge position *",{full:1}],
   ["exit_plan","How will the loan be repaid? (your exit) *",{full:1}],
   ["exit_plan_other","Please describe how the loan will be repaid *",{full:1}]]},
  {t:"Existing borrowing", s:"Any mortgages or charges already in place.", f:[
   ["first_charge_lender","First-charge lender *",{full:1}],
   ["first_charge_balance","First-charge balance (excluding any arrears)",{ph:"£150,000",why:"Enter arrears separately below."}],
-  ["first_charge_status","First-charge status *",{}],
+  ["first_charge_status","Mortgage payment status *",{}],
   ["first_charge_arrears_amount","Mortgage arrears amount *",{why:"Total arrears owed, not included in the balance above."}],
   ["second_charges","Any second charges? *",{}],
   ["second_charge_provider","Second-charge lender *",{full:1}],
   ["second_charge_balance","Second-charge balance *",{ph:"£40,000"}],
   ["restrictions","Any title restrictions? *",{}],
-  ["restriction_details","Describe the restriction *",{full:1}],
-  ["redemption_structure","Mandatory redemptions: on top of or within your request? *",{full:1}]]},
+  ["restriction_details","Please describe the restriction",{full:1}],
+  ["redemption_structure","Mandatory redemptions",{full:1}]]},
  {t:"Credit & consent", s:"Your credit profile and the best time to contact you.", f:[
   ["legal_buffer","Your legal allowance choice *",{}],
   ["contingency_buffer","Your contingency choice *",{}],
@@ -67,7 +75,7 @@ const STEPS = [
   ["ai_call_consent","I'm happy for Lizzie, Posfin's AI assistant, to handle the initial call with me before arranging the call with Byron or Chris, our senior brokers.",{full:1}],
   ["contact_consent","I agree to be contacted by Posfin Capital about my fact find *",{full:1}]]}
 ];
-STEPS[1].f.push(...BRANCH_FIELDS.map(f=>[f.key,f.label,{full:1}]));
+STEPS[1].f.push(...BRANCH_FIELDS.filter(f=>!f.retired).map(f=>[f.key,f.label,{full:1}]));
 const OPT = {...O,ownership:O.ownership,asset_type:O.asset_type,residential_type:O.residential_type,purpose:O.purpose,timescale:O.timescale,charge_position:O.charge_position,
   first_charge_status:O.first_charge_status,arrears:O.yns,second_charges:O.yns,restrictions:O.restrictions,credit_profile:O.credit_profile,credit_events:O.credit_events,missed_payments:O.missed_payments,contact_pref:O.contact_pref,
   property_experience:O.property_experience,bedrooms:O.bedrooms,rental_status:O.rental_status};
@@ -95,32 +103,113 @@ function dobControl(k){
   const part=(name,label,opts)=>`<label class="dob-part">${label}<select id="${k}_${name}" data-dob="${k}" autocomplete="bday-${name==="day"?"day":name==="month"?"month":"year"}" aria-label="${label}"><option value="">${label}</option>${opts}</select></label>`;
   return `<div class="dob" data-dob-group="${k}">${part("day","Day",days)}${part("month","Month",months)}${part("year","Year",years)}</div><input type="hidden" id="${k}" name="${k}">`;
 }
+function expiryControl(){
+  const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const monthOpts=months.map((name,i)=>{const v=String(i+1).padStart(2,"0");return `<option value="${v}">${name}</option>`;}).join("");
+  const now=new Date().getFullYear();
+  let years="";
+  for(let y=now;y>=now-20;y--) years+=`<option value="${y}">${y}</option>`;
+  return `<div class="expiry-row"><label class="l" for="first_charge_expiry_month_month">Month<select id="first_charge_expiry_month_month" autocomplete="off"><option value="">Month</option>${monthOpts}</select></label><label class="l" for="first_charge_expiry_month_year">Year<select id="first_charge_expiry_month_year" autocomplete="off"><option value="">Year</option>${years}</select></label></div><input type="hidden" id="first_charge_expiry_month" name="first_charge_expiry_month">`;
+}
 function loanControl(){
   return `<div class="amount-combo"><input type="text" id="loan_amount" name="loan_amount" inputmode="numeric" autocomplete="off" placeholder="£250,000" aria-autocomplete="list" aria-controls="loan_amount_list" aria-expanded="false"><div class="amount-list" id="loan_amount_list" hidden></div></div>`;
 }
 function areaControl(){
   return `<div class="area-row"><input type="text" id="square_footage_entry" inputmode="numeric" autocomplete="off" placeholder="e.g. 1,200 sq ft" aria-describedby="floor_area_unit_entered"><div class="unit-toggle" role="group" aria-label="Floor area unit"><button type="button" data-unit="sqft" aria-pressed="true">sq ft</button><button type="button" data-unit="sqm" aria-pressed="false">m²</button></div></div><input type="hidden" id="square_footage" name="square_footage"><input type="hidden" id="floor_area_unit_entered" name="floor_area_unit_entered" value="sqft">`;
 }
+const pair = (list) => list.map((value) => ({ value, label: value }));
+const moneyChoice = (list) => list.map((value) => ({ value, label: value === "Not sure" ? "Not sure" : "£" + Number(value).toLocaleString("en-GB") }));
+const CHOICES = {
+  home_same_as_security: pair(["Yes", "No"]),
+  second_charges: pair(["Yes", "No"]),
+  restrictions: pair(["Yes", "No"]),
+  first_charge_status: pair(CHARGE_STATUS),
+  legal_buffer: moneyChoice(["0", "2000", "4000", "Not sure"]),
+  contingency_buffer: moneyChoice(["0", "5000", "10000"]),
+  panel_solicitor_opt_in: pair(["Use the Posfin panel solicitor", "Use my own solicitor", "Not sure — discuss on call"]),
+  missed_payments: pair(["None", "One", "Two or more", "No mortgage during this period", "Not sure"]),
+  contact_pref: pair(O.contact_pref),
+  bedrooms: pair(["1", "2", "3", "4", "5+"]),
+  bathrooms: pair(["1", "2", "3", "4+"]),
+  reception_rooms: pair(["0", "1", "2", "3+"]),
+  garden: pair(["Front", "Rear", "Front and rear", "Large", "None"]),
+  property_tenure: pair(["Freehold", "Leasehold"]),
+  timescale: [
+    { value: "As soon as possible", label: "As soon as possible" },
+    { value: "Within 2 weeks", label: "Within two weeks" },
+    { value: "Within a month", label: "Within a month" },
+    { value: "Flexible — no immediate pressure", label: "Flexible / no immediate pressure" },
+  ],
+  property_first_charge_status: [
+    { value: "Mortgage expiring within 3 months", label: "Expiring within 3 months" },
+    { value: "Mortgage expiring within 6 months", label: "Expiring within 6 months" },
+    { value: "Mortgage expired", label: "Mortgage expired" },
+    { value: "Current mortgage in term", label: "Current mortgage in term" },
+  ],
+};
+function choiceControl(id, options, compact){
+  const buttons = options.map((opt) => `<label class="choice-btn"><input type="radio" name="${id}__pick" value="${esc(opt.value)}"><span>${esc(opt.label)}</span></label>`).join("");
+  return `<input type="hidden" id="${id}" name="${id}"><div class="choice-row${compact ? " compact" : ""}" role="radiogroup" aria-labelledby="lbl_${id}">${buttons}</div>`;
+}
+function paintChoice(id){
+  const hidden = document.getElementById(id);
+  if (!hidden) return;
+  document.querySelectorAll(`input[name="${id}__pick"]`).forEach((radio) => {
+    radio.checked = radio.value === hidden.value;
+    radio.disabled = hidden.disabled;
+  });
+}
+function paintChoices(){
+  for (const id of ["home_same_as_security","second_charges","restrictions","first_charge_status","bedrooms","bathrooms","reception_rooms","garden","parking","parking_spaces","property_first_charge_status","property_tenure","timescale","legal_buffer","contingency_buffer","panel_solicitor_opt_in","missed_payments","contact_pref"]) paintChoice(id);
+}
+function bindChoices(){
+  document.querySelectorAll(".choice-row input[type=radio]").forEach((radio) => {
+    radio.addEventListener("change", () => {
+      const id = radio.name.replace(/__pick$/, "");
+      const hidden = document.getElementById(id);
+      if (!hidden || hidden.disabled) return;
+      hidden.value = radio.value;
+      hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      if (id === "legal_buffer") syncLegalHelp();
+      if (id === "panel_solicitor_opt_in") {
+        const line = document.getElementById("frSolicitorChosen");
+        if (line) line.textContent = hidden.value ? `Solicitor: ${hidden.value}` : "";
+      }
+    });
+  });
+}
 function lenderControl(inputId, otherId){
   return `<div class="lender-combo"><input type="text" id="${inputId}" name="${inputId}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="${inputId}_list" placeholder="Type or choose a lender"><div class="lender-list" id="${inputId}_list" hidden></div></div><div class="lender-other hide" id="${otherId}_wrap"><label class="l" for="${otherId}">Other lender</label><input type="text" id="${otherId}" name="${otherId}" maxlength="100" autocomplete="off"></div>`;
 }
 
 // render
-$("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}"><h2>${st.t}</h2><p class="sub">${st.s}</p><div class="grid">`+
+$("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}">${i?`<button type="button" class="step-back" data-step-back>← Back</button>`:""}${i===0?LIZZIE_INTRO_HTML:""}<h2>${st.t}</h2><p class="sub">${st.s}</p><div class="grid">`+
  st.f.map(([k,l,o])=>{ const f=F[k]; const cls=((o.full||f.t==="textarea"||f.t==="bool")?"full":"")+(o.test?" test-only hide":""); let inp;
   const why=o.why?`<p class="why">${esc(o.why)}</p>`:"";
   const labelFor=f.t==="date"?`${k}_day`:k;
-  if(k==="loan_amount") inp=loanControl();
+  if(k==="redemption_structure") return `<div class="full"><p class="why" id="redemption_note">Mandatory redemptions (second charges and arrears) are added on top of the amount you want to receive.</p><input type="hidden" id="redemption_structure" name="redemption_structure" value="Add on top of requested amount"></div>`;
+  if(k==="bathrooms"||k==="reception_rooms"||k==="parking_spaces") return "";
+  if(k==="bedrooms") return `<div class="full room-row"><div><p class="l" id="lbl_bedrooms">${esc(l)}</p>${choiceControl("bedrooms", CHOICES.bedrooms, true)}${why}<div class="err" id="e_bedrooms"></div></div><div><p class="l" id="lbl_bathrooms">Number of bathrooms</p>${choiceControl("bathrooms", CHOICES.bathrooms, true)}<div class="err" id="e_bathrooms"></div></div><div><p class="l" id="lbl_reception_rooms">Number of reception rooms</p>${choiceControl("reception_rooms", CHOICES.reception_rooms, true)}<div class="err" id="e_reception_rooms"></div></div></div>`;
+  if(k==="parking") return `<div class="full"><p class="l" id="lbl_parking">Parking</p><div class="choice-stack"><p class="choice-kicker">Type</p>${choiceControl("parking", pair(["On street","Driveway","Garage"]), true)}<p class="choice-kicker" id="lbl_parking_spaces">Cars</p>${choiceControl("parking_spaces", pair(["1","2","3+"]), true)}</div><div class="err" id="e_parking"></div><div class="err" id="e_parking_spaces"></div></div>`;
+  if(k==="legal_buffer") return `<div class="full"><p class="l" id="lbl_legal_buffer">${esc(l)}</p>${choiceControl("legal_buffer", CHOICES.legal_buffer, true)}<p class="why">£100 to £250 on account to open the file is typical, with the balance paid from the loan proceeds upon successful completion. Solicitor fees typically start from around £1,500. Our main panel firm for most deals is Ackroyds.</p><p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p><div class="err" id="e_legal_buffer"></div></div>`;
+  if(CHOICES[k]){ const wide=["garden","property_first_charge_status","first_charge_status","timescale","home_same_as_security","contingency_buffer","panel_solicitor_opt_in","missed_payments","contact_pref"].includes(k); const compact=!["garden","property_first_charge_status","first_charge_status"].includes(k); return `<div class="${(wide?"full ":"")+cls}"><p class="l" id="lbl_${k}">${esc(l)}</p>${choiceControl(k, CHOICES[k], compact)}${why}<div class="err" id="e_${k}"></div></div>`; }
+  if(k==="purpose") inp=purposeStoryHtml();
+  else if(k==="exit_plan") inp=exitStoryHtml();
+  else if(k==="loan_amount") inp=loanControl();
+  else if(k==="first_charge_expiry_month") inp=expiryControl();
+  else if(k==="home_address") inp=`<input type="text" id="${k}" name="posfin_home_line" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="160" placeholder="Building number and street">`;
+  else if(k==="home_postcode") inp=`<input type="text" id="${k}" name="posfin_home_postcode" autocomplete="new-password" autocapitalize="characters" maxlength="10" placeholder="SW1A 1AA">`;
   else if(k==="square_footage") inp=areaControl();
   else if(k==="first_charge_lender") inp=lenderControl("first_charge_lender","first_charge_lender_other");
   else if(k==="second_charge_provider") inp=lenderControl("second_charge_provider","second_charge_lender_other");
-  else if(f.t==="select"){ const opts=(k==="second_charges"||k==="restrictions")?["Yes","No"]:(OPT[k]||[]); inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}">${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
-  else if(f.t==="textarea") inp=`<textarea id="${k}" name="${k}" maxlength="${f.max}" placeholder="${esc(o.ph||"")}"></textarea>`;
+  else if(f.t==="select"){ const opts=OPT[k]||[]; const preset=k==="property_style"?"Detached":k==="includes_farmland"?"No":""; inp=`<select id="${k}" name="${k}"><option value="">Please select</option>${opts.map(x=>`<option value="${esc(x)}"${x===preset?" selected":""}>${esc(["legal_buffer","contingency_buffer"].includes(k)&&x!=="Not sure"?"£"+Number(x).toLocaleString("en-GB"):x)}</option>`).join("")}</select>`; }
+  else if(f.t==="textarea") inp=`${speechButtonHtml(k)}<textarea id="${k}" name="${k}" maxlength="${f.max}" placeholder="${esc(o.ph||"")}"></textarea>`;
   else if(f.t==="date") inp=dobControl(k);
   else if(f.t==="bool"){ const notice=k==="contact_consent"?' <a href="/privacy-policy">Privacy notice</a>':""; const faces=k==="ai_call_consent"?teamFaces():""; return `<div class="${cls}">${faces}<label class="chk"><input type="checkbox" id="${k}" name="${k}"><span>${esc(l)}${notice}</span></label>${why}<div class="err" id="e_${k}"></div></div>`; }
-  else { const ty=f.t==="email"?"email":f.t==="tel"?"tel":"text"; const im=(f.t==="money"||k==="lease_years_remaining")?' inputmode="numeric"':''; const upper=["first_charge_lender","second_charge_provider"].includes(k); const ac=o.ac?` autocomplete="${esc(o.ac)}"`:' autocomplete="off"'; inp=`<input type="${ty}" id="${k}" name="${k}"${im}${upper?' style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"':''} maxlength="${f.max||14}" placeholder="${esc(o.ph||"")}"${ac}>`; }
-  const legalNote=k==="legal_buffer"?'<p class="why">Solicitor fees typically start from around £1,500.</p><p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p>':(k==="exit_plan"?'<p class="why hide" id="exit_helper"></p>':"");
+  else { const ty=f.t==="email"?"email":f.t==="tel"?"tel":"text"; const im=(f.t==="money"||k==="lease_years_remaining")?' inputmode="numeric"':''; const upper=["first_charge_lender","second_charge_provider"].includes(k); const quiet=k==="security_address"; const ac=quiet?' autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"':(o.ac?` autocomplete="${esc(o.ac)}"`:' autocomplete="off"'); const fieldName=quiet?"posfin_sec_line":k; inp=`<input type="${ty}" id="${k}" name="${fieldName}"${im}${upper?' style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"':''} maxlength="${f.max||14}" placeholder="${esc(o.ph||"")}"${ac}>`; }
+  const legalNote=k==="legal_buffer"?'<p class="why">£100 to £250 on account to open the file is typical, with the balance paid from the loan proceeds upon successful completion. Solicitor fees typically start from around £1,500. Our main panel firm for most deals is Ackroyds.</p><p class="why hide" id="legal_buffer_zero">Choosing £0 means no allowance for legal costs is included in your figures. You can change this later.</p><p class="why hide" id="legal_buffer_unsure">No problem. You can check with your solicitor, or we can talk it through on our call.</p>':(k==="exit_plan"?'<p class="why hide" id="exit_helper"></p>':"");
   return `<div class="${cls}"><label class="l" for="${labelFor}">${esc(l)}</label>${inp}${why}${legalNote}<div class="err" id="e_${k}"></div></div>`; }).join("")+`</div></section>`).join("");
+bindChoices();
 function syncLegalHelp(){
   const el=document.getElementById("legal_buffer");
   const zero=document.getElementById("legal_buffer_zero");
@@ -128,6 +217,7 @@ function syncLegalHelp(){
   if(zero) zero.classList.toggle("hide", !el || el.value!=="0");
   if(unsure) unsure.classList.toggle("hide", !el || el.value!=="Not sure");
 }
+document.querySelector('.step[data-i="4"]')?.insertAdjacentHTML("beforeend", '<p class="why hide" id="exitSaleLater">We will ask for the address of the other property you plan to sell a little later. You do not need to enter it on this form.</p>');
 syncLegalHelp();
 document.getElementById("legal_buffer").addEventListener("change", syncLegalHelp);
 for (const key of ["epc_rating","epc_certificate_number","epc_registration_date","epc_floor_area_m2","epc_habitable_rooms","epc_lookup_status"]) {
@@ -143,9 +233,114 @@ for (const [key, field] of Object.entries(F)) {
   const input=document.getElementById(key);
   if (input && field.t === "money") bindMoneyInput(input);
 }
-const postcode=$("#security_postcode"); bindPostcode(postcode);
+const postcode=$("#security_postcode"); bindPostcode(postcode); bindPostcode($("#home_postcode"));
+postcode.insertAdjacentHTML("beforebegin", '<p id="addressConfirmed" class="address-confirmed" hidden><span id="addressConfirmedText"></span> <button type="button" id="addressChange" class="address-change">Change</button></p>');
 postcode.insertAdjacentHTML("afterend", FINDER_MARKUP);
 bindSecurityAddressPicker({postcodeInput:postcode,addressInput:$("#security_address"),button:$("#findAddress"),choices:$("#addressChoices"),message:$("#addressMessage")});
+let addressEditing=false;
+function addressParts(){
+  return {postcode:postcode?.value||"", address:$("#security_address")?.value||"", editing:addressEditing};
+}
+function paintAddressConfirm(){
+  const confirmed=addressIsConfirmed(addressParts());
+  const box=$("#addressConfirmed");
+  const text=$("#addressConfirmedText");
+  if(text) text.textContent=`${(postcode?.value||"").trim()} — ${($("#security_address")?.value||"").trim()}`;
+  if(box) box.hidden=!confirmed;
+  for(const id of ["findAddress","security_address","addressMessage","addressChoices"]){
+    const el=document.getElementById(id);
+    if(el) el.hidden=confirmed;
+  }
+  if(postcode) postcode.hidden=confirmed;
+  postcode?.labels?.[0]?.toggleAttribute("hidden", confirmed);
+  document.querySelector('label[for="security_address"]')?.toggleAttribute("hidden", confirmed);
+  document.querySelector(".address-choices-label")?.toggleAttribute("hidden", confirmed);
+}
+function seedAddress(){
+  const q=new URLSearchParams(location.search);
+  const seededPost=q.get(["security","postcode"].join("_"))||q.get("property_postcode")||"";
+  const seededLine=q.get("security_address")||q.get("property_address")||"";
+  let saved=null;
+  try{ saved=JSON.parse(sessionStorage.getItem("posfin_ff_security")||"null"); }catch(e){}
+  if(postcode && !postcode.value && (seededPost||saved?.postcode)) postcode.value=seededPost||saved.postcode;
+  const line=$("#security_address");
+  if(line && !line.value && (seededLine||saved?.address)) line.value=seededLine||saved.address;
+  paintAddressConfirm();
+}
+$("#addressChange")?.addEventListener("click", ()=>{ addressEditing=true; paintAddressConfirm(); postcode?.focus(); });
+$("#security_address")?.addEventListener("change", ()=>{
+  addressEditing=false;
+  try{ sessionStorage.setItem("posfin_ff_security", JSON.stringify({postcode:postcode?.value||"", address:$("#security_address")?.value||""})); }catch(e){}
+  paintAddressConfirm();
+});
+seedAddress();
+bindStory(document);
+document.body.insertAdjacentHTML("beforeend", EXIT_NOTE_HTML);
+bindSpeech(document);
+function openExitNote(){
+  const root=document.getElementById("exitNote");
+  if(!root || root.dataset.open==="1" || document.querySelector(".fr-modal[data-open='1']")) return;
+  const skip=document.getElementById("exitNoteSkip");
+  const carryOn=document.getElementById("exitNoteContinue");
+  const note=document.getElementById("exit_detail");
+  if(!skip || !carryOn) return;
+  const previous=document.activeElement;
+  root.hidden=false;
+  root.dataset.open="1";
+  for(const el of document.body.children){ if(!el.classList.contains("fr-modal")) el.setAttribute("inert",""); }
+  (note||skip).focus();
+  function close(){
+    root.hidden=true;
+    delete root.dataset.open;
+    document.removeEventListener("keydown", onKey, true);
+    skip.removeEventListener("click", close);
+    carryOn.removeEventListener("click", close);
+    for(const el of document.body.children){ if(!el.classList.contains("fr-modal")) el.removeAttribute("inert"); }
+    if(previous && typeof previous.focus==="function") previous.focus();
+  }
+  function onKey(e){ if(e.key==="Escape"){ e.preventDefault(); close(); } }
+  document.addEventListener("keydown", onKey, true);
+  skip.addEventListener("click", close);
+  carryOn.addEventListener("click", close);
+}
+let lastExitNoted="";
+function maybeOpenExitNote(headlineFocused){
+  const value=document.getElementById("exit_plan")?.value||"";
+  if(!exitNoteShouldOpen({ plan: value, alreadyNoted: lastExitNoted, headlineFocused })) return;
+  lastExitNoted=value;
+  openExitNote();
+}
+document.getElementById("exit_plan")?.addEventListener("change", ()=> maybeOpenExitNote(document.activeElement?.id==="exit_headline"));
+document.getElementById("exit_headline")?.addEventListener("keydown", (event)=>{
+  if(event.key!=="Enter") return;
+  event.preventDefault();
+  event.currentTarget.blur();
+});
+document.getElementById("exit_headline")?.addEventListener("focusout", (event)=>{
+  if(event.relatedTarget?.closest?.(".story-chip")) return;
+  maybeOpenExitNote(false);
+});
+mountLizzieVideo(document);
+document.body.insertAdjacentHTML("beforeend", LIZZIE_CALL_HTML);
+document.getElementById("lizzieCallYes")?.addEventListener("click", ()=>{ acceptLizzieCall(); });
+document.getElementById("lizzieCallNo")?.addEventListener("click", ()=>{ const root=document.getElementById("lizzieCall"); if(root) root.hidden=true; });
+function syncExpiry(){
+  const hidden=document.getElementById("first_charge_expiry_month");
+  const month=document.getElementById("first_charge_expiry_month_month");
+  const year=document.getElementById("first_charge_expiry_month_year");
+  if(!hidden||!month||!year) return;
+  hidden.value=month.value&&year.value?`${year.value}-${month.value}`:"";
+}
+function fillExpiry(iso){
+  const match=/^(\d{4})-(\d{2})$/.exec(String(iso||""));
+  const month=document.getElementById("first_charge_expiry_month_month");
+  const year=document.getElementById("first_charge_expiry_month_year");
+  if(month) month.value=match?match[2]:"";
+  if(year) year.value=match?match[1]:"";
+  syncExpiry();
+}
+document.getElementById("first_charge_expiry_month_month")?.addEventListener("change", syncExpiry);
+document.getElementById("first_charge_expiry_month_year")?.addEventListener("change", syncExpiry);
 const landHost=document.createElement('section');landHost.className='card';landHost.id='landJourney';landHost.hidden=true;$('#ff').before(landHost);
 const landJourney=createLandJourney({host:landHost,request:api,getCode:()=>code,setCode:c=>{code=c;},testMode:()=>testMode,onReturn:a=>{landArchive={...a,asset_type:'Land'};landJourney.stop();$('#ff').classList.remove('hide');a.asset_type=isLand(a)?'Residential':a.asset_type;fill(a);show(1);}});
 function startLand(a){a={...(landArchive||{}),...a};$('#ff').classList.add('hide');document.querySelector('.intro').textContent='Your Land Fact Find. Save and finish later on any device.';landJourney.start(a);}
@@ -158,20 +353,52 @@ function syncBranches(){
   companyName.disabled=!companyOwned;
   companyName.parentElement.classList.toggle('hide',!companyOwned);
   if(!companyOwned) companyName.value="";
-  const second=$("#applicant_2_dob"), joint=a.ownership==="Joint with spouse or partner";
-  setDateEnabled("applicant_2_dob", joint); second.parentElement.classList.toggle("hide",!joint); if(!joint){ second.value=""; fillDobParts("applicant_2_dob",""); }
   const rent=$("#rental_income_monthly"), letOut=a.rental_status==="Let";
   if(rent){ rent.disabled=!letOut; rent.parentElement.classList.toggle("hide",!letOut); if(!letOut) rent.value=""; }
+  const ast=$("#ast_available");
+  if(ast){ ast.disabled=!letOut; ast.parentElement.classList.toggle("hide",!letOut); if(!letOut) ast.value=""; }
+  const homeNeeded=S.homeAddressRequired(a);
+  const homeSame=$("#home_same_as_security");
+  const homeLine=$("#home_address");
+  if(homeSame){ homeSame.disabled=!homeNeeded; homeSame.parentElement.classList.toggle("hide",!homeNeeded); if(!homeNeeded) homeSame.value=""; }
+  const homeCode=$("#home_postcode");
+  const sameHome=homeNeeded && homeSame?.value==="Yes";
+  const askHome=homeNeeded && homeSame?.value==="No";
+  if(homeLine){
+    homeLine.readOnly=sameHome;
+    homeLine.parentElement.classList.toggle("hide",!askHome);
+    if(sameHome) homeLine.value=$("#security_address")?.value||"";
+    if(!homeNeeded) homeLine.value="";
+  }
+  if(homeCode){
+    homeCode.readOnly=sameHome;
+    homeCode.parentElement.classList.toggle("hide",!askHome);
+    if(sameHome) homeCode.value=$("#security_postcode")?.value||"";
+    if(!homeNeeded) homeCode.value="";
+  }
+  const expired=a.property_first_charge_status==="Mortgage expired";
+  const expiry=$("#first_charge_expiry_month");
+  if(expiry){
+    expiry.disabled=!expired;
+    expiry.parentElement.classList.toggle("hide",!expired);
+    for(const part of ["month","year"]){
+      const el=document.getElementById(`first_charge_expiry_month_${part}`);
+      if(el) el.disabled=!expired;
+    }
+    if(!expired){ expiry.value=""; fillExpiry(""); }
+  }
   const years=$("#lease_years_remaining"), leasehold=a.property_tenure==="Leasehold";
   if(years){ years.disabled=!leasehold; years.parentElement.classList.toggle("hide",!leasehold); if(!leasehold) years.value=""; }
   const creditDetails=$("#credit_events_details"), creditYes=a.credit_events==="Yes — I can give some details";
   if(creditDetails){ creditDetails.disabled=!creditYes; creditDetails.parentElement.classList.toggle("hide",!creditYes); if(!creditYes) creditDetails.value=""; }
-  const cars=$("#parking_spaces"), carsOn=a.parking==="Driveway";
-  if(cars){ cars.disabled=!carsOn; cars.parentElement.classList.toggle("hide",!carsOn); if(!carsOn) cars.value=""; }
+  const cars=$("#parking_spaces");
+  if(cars) cars.disabled=false;
   const exitOther=$("#exit_plan_other"), exitOn=a.exit_plan===EXIT_OTHER;
   if(exitOther){ exitOther.disabled=!exitOn; exitOther.parentElement.classList.toggle("hide",!exitOn); if(!exitOn) exitOther.value=""; }
   const exitHelp=$("#exit_helper");
   if(exitHelp){ const text=exitHelper(a.exit_plan, isRegulatedEnquiry(a)); exitHelp.textContent=text; exitHelp.classList.toggle("hide", !text); }
+  const exitLater=$("#exitSaleLater");
+  if(exitLater) exitLater.classList.toggle("hide", a.exit_plan!==EXIT_OTHER_SALE);
   const noMortgage=a.first_charge_status==="No mortgage";
   for(const id of ["first_charge_lender","first_charge_balance"]){ const el=document.getElementById(id); if(!el) continue; el.disabled=noMortgage; el.parentElement.classList.toggle("hide", noMortgage); if(noMortgage) el.value=""; }
   const otherLender=$("#first_charge_lender_other");
@@ -186,11 +413,19 @@ function syncBranches(){
   const restrictYes=a.restrictions==="Yes";
   const restrict=$("#restriction_details");
   if(restrict){ restrict.disabled=!restrictYes; restrict.parentElement.classList.toggle("hide", !restrictYes); if(!restrictYes) restrict.value=""; }
-  for(const f of BRANCH_FIELDS){const el=document.getElementById(f.key),visible=branchVisible(f,a); if(!el) continue; el.disabled=!visible; el.parentElement.classList.toggle('hide',!visible);}
+  for(const f of BRANCH_FIELDS){const el=document.getElementById(f.key),visible=branchVisible(f,a); if(!el) continue; el.disabled=!visible; el.parentElement.classList.toggle('hide',!visible); if(!visible && FARM_FOLLOW_UPS.includes(f.key)) el.value="";}
+  paintChoices();
 }
-$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','rental_status','property_tenure','parking','exit_plan','first_charge_status','second_charges','restrictions','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106','credit_events'].includes(e.target.id)){syncBranches();updateFinancialReview();}});
+function applyFieldDefaults(){
+  const style=document.getElementById("property_style");
+  if(style && !style.value) style.value="Detached";
+  const farm=document.getElementById("includes_farmland");
+  if(farm && !farm.value) farm.value="No";
+}
+$("#ff").addEventListener('change',e=>{if(['asset_type','ownership','purpose','purpose_purchase','purpose_refurb','rental_status','property_tenure','property_first_charge_status','home_same_as_security','parking','exit_plan','first_charge_status','second_charges','restrictions','includes_farmland','farm_business','planning_status','consent_implemented','planning_intent','income_present','occupancy_present','cil_s106','credit_events','timescale','purchase_security_role','purchase_topup','purchase_lend_order'].includes(e.target.id)){syncBranches();updateFinancialReview();} syncFrontRunner();});
 const rentalDefault=$("#rental_status"); if(rentalDefault && !rentalDefault.value) rentalDefault.value="Not let";
 setupWidgets();
+applyFieldDefaults();
 syncBranches();
 let epcSeen="";
 function setHidden(id, value){ const el=document.getElementById(id); if(el) el.value=value==null?"":String(value); }
@@ -211,9 +446,9 @@ function showEpc(result){
     note.textContent=bits.join(" · ")+".";
     note.classList.remove("hide");
     const bedrooms=$("#bedrooms");
-    if(bedrooms && !bedrooms.value && Number.isInteger(epc.bedrooms) && epc.bedrooms>=0 && epc.bedrooms<=20){
-      const value=epc.bedrooms===0?"Studio":epc.bedrooms>=6?"6+":String(epc.bedrooms);
-      if([...bedrooms.options].some(o=>o.value===value)) bedrooms.value=value;
+    if(bedrooms && !bedrooms.value && Number.isInteger(epc.bedrooms) && epc.bedrooms>=1 && epc.bedrooms<=20){
+      bedrooms.value=epc.bedrooms>=5?"5+":String(epc.bedrooms);
+      paintChoice("bedrooms");
     }
     return;
   }
@@ -238,7 +473,57 @@ $("#security_address").addEventListener("change", lookupEpc);
 const productReview=document.createElement('div');productReview.id='productReview';$("#steps").after(productReview);
 // Never strip signs/ranges/TBC while typing: shared validation preserves meaning.
 const financialReview=document.createElement("div");financialReview.id="financialReview";$("#steps").after(financialReview);
-function updateFinancialReview(){productReview.innerHTML=routeCard(collect());productReview.classList.toggle("hide",step<2);financialReview.innerHTML=renderScorecard(collect());financialReview.classList.toggle("hide",step<3);}
+const FACT_FIND_TITLE="Fact find · Posfin Capital";
+function setScorecardChrome(on){
+  const title=on?scorecardTitle(collect()):"";
+  document.title=on?`${title} · Posfin Capital`:FACT_FIND_TITLE;
+  const meta=document.querySelector('meta[name="description"]');
+  if(meta) meta.content=on?"Your Posfin scorecard. The figures you asked for, kept in one record.":"Posfin fact find. A fact-finding form only. Nothing is sent to a lender.";
+  const heading=document.querySelector("main h1");
+  if(heading && heading.firstChild && heading.firstChild.nodeType===Node.TEXT_NODE) heading.firstChild.nodeValue=on?`${title} `:"Your fact find ";
+}
+function letterDate(){
+  return new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+}
+function scorecardHtml(gross){
+  const answers=collect();
+  const scenarios=renderLoanScenarios(answers, gross);
+  if(step>=4) return renderRequirementsLetter(answers,{scenarios, date:letterDate()});
+  return renderScorecard(answers,{scenarios});
+}
+let scenarioGross=null, scenarioFor="", scenarioSerial=0, scenarioTimer=0;
+function updateFinancialReview(){
+  const answers=collect();
+  productReview.innerHTML=routeCard(answers);
+  productReview.classList.toggle("hide",step<2);
+  financialReview.innerHTML=scorecardHtml(scenarioGross);
+  financialReview.classList.toggle("hide",step<3);
+  if(step>=4) setScorecardChrome(true);
+  if(step>=3) scheduleScenarioQuote(answers);
+}
+function scheduleScenarioQuote(answers){
+  const preview=loanScenarios(answers, null);
+  const key=[preview.withFrontRunner.frontRunner, preview.withFrontRunner.contingency, preview.mainOnly.amount].join("|");
+  if(!Number.isFinite(preview.withFrontRunner.frontRunner)){
+    if(scenarioGross!=null){
+      scenarioGross=null;
+      scenarioFor="";
+      financialReview.innerHTML=scorecardHtml(null);
+    }
+    return;
+  }
+  if(key===scenarioFor && Number.isFinite(scenarioGross)) return;
+  clearTimeout(scenarioTimer);
+  scenarioTimer=setTimeout(()=>{ refreshScenarioQuote(key); }, 180);
+}
+async function refreshScenarioQuote(key){
+  const serial=++scenarioSerial;
+  const {j}=await api({action:"quote", answers:collect()});
+  if(serial!==scenarioSerial || !j || !j.ok || !Number.isFinite(j.frontRunnerGrossPounds)) return;
+  scenarioGross=j.frontRunnerGrossPounds;
+  scenarioFor=key;
+  if(financialReview) financialReview.innerHTML=scorecardHtml(scenarioGross);
+}
 $("#ff").addEventListener("input",updateFinancialReview);$("#ff").addEventListener("change",updateFinancialReview);
 
 function setupWidgets(){
@@ -280,27 +565,55 @@ function setupWidgets(){
 function bindLender(input, groups, otherId){
   if(!input) return;
   const list=document.getElementById(input.id+"_list");
+  if(!list) return;
   const other=document.getElementById(otherId);
-  const show=()=>{
+  const rows=[];
+  for(const [label, items] of groups) rows.push([label, items]);
+  const known=rows.flatMap(([, items])=>items);
+  if(!known.includes("Other")) rows.push(["", ["Other"]]);
+  let choosing=false;
+  const close=()=>{ list.hidden=true; list.innerHTML=""; input.setAttribute("aria-expanded","false"); };
+  const paint=()=>{
     const q=input.value.trim().toLowerCase();
-    const html=groups.map(([title, items])=>{
-      const rows=items.filter(name=>!q || name.toLowerCase().includes(q)).map(name=>`<button type="button" data-name="${esc(name)}">${esc(name)}</button>`).join("");
-      return rows?`<p>${esc(title)}</p>${rows}`:"";
-    }).join("")+`<button type="button" data-name="Other">Other</button>`;
-    list.innerHTML=html; list.hidden=false; input.setAttribute("aria-expanded","true");
+    const parts=[];
+    for(const [label, items] of rows){
+      const hits=items.filter(name=>!q || name.toLowerCase().includes(q));
+      if(!hits.length) continue;
+      if(label) parts.push(`<p>${esc(label)}</p>`);
+      for(const name of hits) parts.push(`<button type="button" role="option">${esc(name)}</button>`);
+    }
+    list.innerHTML=parts.join("")||`<p>No matching lender</p>`;
   };
-  input.addEventListener("focus", show);
-  input.addEventListener("input", ()=>{ if(other && input.value!=="Other") other.value=""; show(); syncBranches(); });
-  input.addEventListener("blur", ()=>{ setTimeout(()=>{ list.hidden=true; input.setAttribute("aria-expanded","false"); }, 180); });
-  list.addEventListener("mousedown", ev=>{
-    const btn=ev.target.closest("button"); if(!btn) return;
-    ev.preventDefault();
-    input.value=btn.dataset.name;
-    if(btn.dataset.name!=="Other" && other) other.value="";
-    input.dispatchEvent(new Event("input",{bubbles:true}));
+  const open=()=>{ paint(); list.hidden=false; input.setAttribute("aria-expanded","true"); };
+  input.addEventListener("focus", open);
+  input.addEventListener("input", ()=>{
+    if(choosing) return;
+    if(other && input.value!=="Other") other.value="";
+    open();
     syncBranches();
-    list.hidden=true;
   });
+  input.addEventListener("keydown", (event)=>{ if(event.key==="Escape"){ event.preventDefault(); close(); } });
+  list.addEventListener("mousedown", (event)=>{
+    if(event.target.closest&&event.target.closest("button")) event.preventDefault();
+  });
+  list.addEventListener("click", (event)=>{
+    const btn=event.target.closest&&event.target.closest("button");
+    if(!btn) return;
+    choosing=true;
+    input.value=btn.textContent;
+    if(btn.textContent!=="Other" && other) other.value="";
+    close();
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+    choosing=false;
+    syncBranches();
+  });
+  document.addEventListener("pointerdown", (event)=>{
+    if(list.hidden) return;
+    if(event.target===input || list.contains(event.target)) return;
+    close();
+  });
+  document.addEventListener("keydown", (event)=>{ if(event.key==="Escape" && !list.hidden) close(); });
 }
 function setAreaUnit(next){
   const entry=document.getElementById("square_footage_entry"), unitEl=document.getElementById("floor_area_unit_entered");
@@ -333,10 +646,6 @@ function fillDobParts(k, iso){
   month.value=match?match[2]:"";
   year.value=match?match[1]:"";
 }
-function setDateEnabled(k, on){
-  const hidden=document.getElementById(k); if(hidden) hidden.disabled=!on;
-  for(const part of ["day","month","year"]){ const el=dobPart(k,part); if(el) el.disabled=!on; }
-}
 function syncFloorArea(){
   const entry=document.getElementById("square_footage_entry"), hidden=document.getElementById("square_footage"), unitEl=document.getElementById("floor_area_unit_entered");
   if(!entry||!hidden||!unitEl) return;
@@ -344,8 +653,10 @@ function syncFloorArea(){
   const sqft=areaToSqft(entry.value, unit);
   hidden.value=Number.isFinite(sqft)?String(sqft):"";
 }
-function collect(){ syncFloorArea(); const a={}; for(const k of Object.keys(F)){ const el=document.getElementById(k); if(!el || el.disabled) continue; if(k==="test_mode_ack"&&!testMode) continue; if(F[k].t==="date") syncDob(k); if(F[k].t==="bool") a[k]=el.checked; else if(el.value) a[k]=el.value; } const arrearsStatus=a.first_charge_status==="In arrears"||a.first_charge_status==="Enforcement, receivers or repossession action"; const kept=document.getElementById("arrears_included_in_balance"); if(arrearsStatus){ a.arrears="Yes"; a.arrears_included_in_balance=a.arrears_included_in_balance==="Balance includes arrears"?"Balance includes arrears":"Balance excludes arrears"; } else if(a.first_charge_status==="No mortgage"){ a.arrears="No"; a.first_charge_balance="0"; delete a.first_charge_lender; delete a.first_charge_arrears_amount; delete a.arrears_included_in_balance; if(kept) kept.value=""; } else if(a.first_charge_status){ a.arrears="No"; delete a.first_charge_arrears_amount; delete a.arrears_included_in_balance; if(kept) kept.value=""; } if(a.second_charge_provider) a.second_charge_lender=a.second_charge_provider; return withStaff(cleanBranches({...a,...propertyEditor.collect(),...(landArchive?{inactive_land_answers:landArchive}:{})})); }
-function fill(a){ rememberStaff(a); a={...a,purpose:S.normalisePurpose(a?.purpose ?? a?.loanPurpose ?? a?.loan_purpose)}; if(a.exit_plan && !(S.O.exit_plan||[]).includes(a.exit_plan)){ a.exit_plan_other=a.exit_plan_other||a.exit_plan; a.exit_plan=EXIT_OTHER; } if(a.first_charge_status){ const mapped=mapChargeStatus(a.first_charge_status); a.first_charge_status=mapped; } landArchive=a?.inactive_land_answers||landArchive; for(const [k,v0] of Object.entries(a||{})){ let v=v0; const el=document.getElementById(k); if(!el || !F[k]) continue; if(k==="legal_buffer") v=S.normaliseLegalBuffer(v); if(k==="contingency_buffer") v=S.normaliseContingencyBuffer(v); if(k==="first_charge_lender") v=matchLender(v, lenderGroups(false)); if(k==="second_charge_provider"||k==="second_charge_lender") v=matchLender(v, lenderGroups(true)); if(F[k].t==="bool") el.checked=v===true; else el.value=F[k].t==="money"?fmt(v):v; if(F[k].t==="date") fillDobParts(k, el.value); } restoreFloorArea(a); propertyEditor.fill(a);syncBranches();syncLegalHelp(); keepDeclarationUnticked(); if(a?.security_address) epcSeen=(String(a.security_postcode||"")+"|"+String(a.security_address)).replace(/\s/g,"").toUpperCase(); }
+function collect(){ syncFloorArea(); syncExpiry(); const a={}; for(const k of Object.keys(F)){ const el=document.getElementById(k); if(!el || el.disabled) continue; if(k==="test_mode_ack"&&!testMode) continue; if(F[k].t==="date") syncDob(k); if(F[k].t==="bool") a[k]=el.checked; else if(el.value) a[k]=el.value; } const arrearsStatus=a.first_charge_status==="In arrears"||a.first_charge_status==="Enforcement, receivers or repossession action"; const kept=document.getElementById("arrears_included_in_balance"); if(arrearsStatus){ a.arrears="Yes"; a.arrears_included_in_balance=a.arrears_included_in_balance==="Balance includes arrears"?"Balance includes arrears":"Balance excludes arrears"; } else if(a.first_charge_status==="No mortgage"){ a.arrears="No"; a.first_charge_balance="0"; delete a.first_charge_lender; delete a.first_charge_arrears_amount; delete a.arrears_included_in_balance; if(kept) kept.value=""; } else if(a.first_charge_status){ a.arrears="No"; delete a.first_charge_arrears_amount; delete a.arrears_included_in_balance; if(kept) kept.value=""; } if(a.second_charge_provider) a.second_charge_lender=a.second_charge_provider; const answers=withStaff(cleanBranches({...a,...propertyEditor.collect(),...(landArchive?{inactive_land_answers:landArchive}:{})})); if(explicitTestJourney()) answers.test_journey=true; return answers; }
+function explicitTestJourney(){ try { return new URLSearchParams(location.search).get("test")==="1"; } catch(e) { return false; } }
+function restoreContingencyChoice(){ const saved=document.getElementById("contingency_yes")?.value||document.getElementById("front_runner_add_contingency")?.value; document.querySelectorAll('input[name="fr_add_contingency"]').forEach(el=>{ el.checked=!!saved && el.value===saved; }); const boost=document.getElementById("boost_yes")?.value; document.querySelectorAll('input[name="fr_boost"]').forEach(el=>{ el.checked=!!boost && el.value===boost; }); }
+function fill(a){ rememberStaff(a); a={...a,purpose:S.normalisePurpose(a?.purpose ?? a?.loanPurpose ?? a?.loan_purpose)}; if(a.exit_plan && !(S.O.exit_plan||[]).includes(a.exit_plan)){ a.exit_plan_other=a.exit_plan_other||a.exit_plan; a.exit_plan=EXIT_OTHER; } if(a.first_charge_status){ const mapped=mapChargeStatus(a.first_charge_status); a.first_charge_status=mapped; } landArchive=a?.inactive_land_answers||landArchive; for(const [k,v0] of Object.entries(a||{})){ let v=v0; const el=document.getElementById(k); if(!el || !F[k]) continue; if(k==="legal_buffer") v=S.normaliseLegalBuffer(v); if(k==="contingency_buffer") v=S.normaliseContingencyBuffer(v); if(k==="first_charge_lender") v=matchLender(v, lenderGroups(false)); if(k==="second_charge_provider"||k==="second_charge_lender") v=matchLender(v, lenderGroups(true)); if(F[k].t==="bool") el.checked=v===true; else el.value=F[k].t==="money"?fmt(v):v; if(F[k].t==="date") fillDobParts(k, el.value); if(k==="first_charge_expiry_month") fillExpiry(el.value); } restoreFloorArea(a); propertyEditor.fill(a); restoreContingencyChoice(); applyFieldDefaults(); syncBranches();syncLegalHelp(); keepDeclarationUnticked(); paintAddressConfirm(); if(a?.security_address) epcSeen=(String(a.security_postcode||"")+"|"+String(a.security_address)).replace(/\s/g,"").toUpperCase(); }
 function restoreFloorArea(a){
   const entry=document.getElementById("square_footage_entry"), unitEl=document.getElementById("floor_area_unit_entered");
   if(!entry||!unitEl) return;
@@ -428,16 +739,28 @@ function renderFrontRunnerFigures(lines){
     const split=line.indexOf(": ");
     const label=split<0?line:line.slice(0,split);
     const value=split<0?"":line.slice(split+2);
-    const kind=/^net /i.test(label)?"net":/^gross /i.test(label)?"gross":"redemptions";
-    return `<div class="fr-figure fr-figure-${kind}"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+    return `<div class="fr-split-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
   }).join("");
-  return `<div class="fr-figures">${figures}</div>`;
+  return `<div class="fr-split-box">${figures}</div>`;
 }
+let livePocketRange=false;
+let frWasDue=false;
 function syncFrontRunner(){
   const block=document.getElementById("frontRunner");
   if(!block) return;
-  const complete=restComplete();
-  block.classList.toggle("hide", !complete);
+  const answers=collect();
+  const offer=frontRunnerDue(answers);
+  block.classList.toggle("hide", !offer.due);
+  const banner=document.getElementById("frOfferBanner");
+  if(banner){
+    const pocket=money(document.getElementById("front_runner_amount")?.value);
+    const pocketN=Number.isFinite(pocket)&&pocket>0?Math.round(pocket):0;
+    const size=offer.redemptions+pocketN;
+    banner.hidden=!offer.due;
+    banner.textContent=offer.due?`Front Runner offer: ${pounds(size)} now (${pounds(offer.redemptions)} redemptions + ${pounds(pocketN)} in your pocket).`:"";
+  }
+  if(offer.due && !frWasDue) openModal("frontRunnerIntro","posfin_ff_fr_intro");
+  frWasDue=offer.due;
   const yes=document.getElementById("front_runner")?.value==="Yes";
   document.getElementById("frontRunnerYes")?.classList.toggle("hide", !yes);
   let view=illustrateFromAnswers(collect());
@@ -456,35 +779,211 @@ function syncFrontRunner(){
   }
   const slider=document.getElementById("front_runner_amount");
   if(slider){
-    slider.disabled=!available;
+    slider.disabled=!yes;
     if(available){
       const maximum=view.picture.maximum;
-      slider.min="10000";
-      slider.max=String(maximum);
+      const floor=pocketFloor(view.redemptions);
+      const cap=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: maximum });
+      slider.min=String(floor);
+      slider.max=String(Math.max(floor, cap));
       slider.step="1000";
-      let current=money(slider.value);
-      if(!Number.isFinite(current) || current<10000 || current>maximum || current%1000!==0){
-        current=Number.isFinite(current)?Math.min(maximum, Math.max(10000, Math.round(current/1000)*1000)):defaultSlider(maximum);
-        slider.value=String(current);
-      }
-      slider.setAttribute("aria-valuemin","10000");
-      slider.setAttribute("aria-valuemax", String(maximum));
+      if(document.activeElement===slider || livePocketRange) slider.dataset.pocketSet="1";
+      const current=money(slider.value);
+      const chosen=slider.dataset.pocketSet==="1" && Number.isFinite(current);
+      const high=Number(slider.max);
+      const fallback=pocketDefault({ headroom: maximum, redemptions: view.redemptions, entered: chosen ? current : null });
+      slider.value=String(chosenPocket(current, { chosen, floor, max: high, fallback }));
+      slider.setAttribute("aria-valuemin", String(floor));
+      slider.setAttribute("aria-valuemax", slider.max);
       slider.setAttribute("aria-valuenow", slider.value);
       slider.setAttribute("aria-valuetext", pounds(Number(slider.value)));
     }
   }
+  paintPocketHeadline(view);
+  const solicitorLine=document.getElementById("frSolicitorChosen");
+  if(solicitorLine){
+    const choice=document.getElementById("panel_solicitor_opt_in")?.value||"";
+    solicitorLine.textContent=choice?`Solicitor: ${choice}`:"";
+  }
   view=illustrateFromAnswers(collect());
   const chosen=document.getElementById("frontRunnerChosen");
-  if(chosen) chosen.textContent=available?pounds(money(slider?.value)):"";
+  if(chosen) chosen.textContent=available?pounds(view.picture.cashToBorrower):"";
   const maxEl=document.getElementById("frontRunnerMax");
-  if(maxEl) maxEl.textContent=available?`Maximum available: ${pounds(view.picture.maximum)}`:"";
+  if(maxEl){
+    const cap=Number(document.getElementById("front_runner_amount")?.max);
+    maxEl.textContent=available && Number.isFinite(cap)?`Up to ${pounds(cap)}`:"";
+  }
   const elig=document.getElementById("frontRunnerEligibility");
   if(elig) elig.textContent=available?ELIGIBILITY_LINE:"";
-  const results=document.getElementById("frontRunnerResults");
-  if(results && !available) results.innerHTML="";
+  const sameQuote=available && quotedFor===walkKey(view.picture);
+  paintFrontRunnerWalk(view.picture, sameQuote?quotedGross:null, available);
   if(available) scheduleFrontRunnerQuote();
-  if(complete && step===4 && !block.classList.contains("hide")) openModal("frontRunnerIntro","posfin_ff_fr_intro");
 }
+function paintPocketHeadline(view){
+  const host=document.getElementById("frPocketHeadline");
+  if(!host) return;
+  const slider=document.getElementById("front_runner_amount");
+  const pocket=money(slider?.value);
+  const redemptions=Number.isFinite(view?.redemptions)?Math.round(view.redemptions):0;
+  const line=pocketHeadline(Number.isFinite(pocket)?pocket:0, redemptions);
+  const amount=document.getElementById("frPocketHeadlineAmount");
+  const phrase=document.getElementById("frPocketHeadlinePhrase");
+  const under=document.getElementById("frHeadlineRedemptions");
+  host.hidden=line.mode==="none";
+  if(amount) amount.textContent=line.mode==="none"?"":roundedPounds(line.amount);
+  if(phrase) phrase.textContent=line.phrase;
+  if(under){
+    under.hidden=!(line.redemptions>0);
+    under.textContent=line.redemptions>0?`Redemptions cleared separately: ${roundedPounds(line.redemptions)}`:"";
+  }
+  const closeHost=document.getElementById("frPocketClose");
+  const closeAmount=document.getElementById("frPocketCloseAmount");
+  if(closeHost) closeHost.hidden=line.mode==="none";
+  if(closeAmount) closeAmount.textContent=line.mode==="none"?"":roundedPounds(line.amount);
+}
+function walkKey(picture){
+  return [picture?.redemptions, picture?.cashToBorrower, picture?.netLoan].join("|");
+}
+function paintRedemptionSplit(picture){
+  const set=(id, text)=>{ const el=document.getElementById(id); if(el) el.textContent=text||""; };
+  const breakdown=redemptionBreakdown(collect());
+  const redemptions=picture && Number.isFinite(picture.redemptions) ? Math.round(picture.redemptions) : (Number.isFinite(breakdown.total) ? breakdown.total : 0);
+  const pocket=picture && Number.isFinite(picture.cashToBorrower) ? Math.round(picture.cashToBorrower) : 0;
+  const lines=frontRunnerPopupLines({ pocket, redemptions, items: breakdown.items });
+  const now=document.getElementById("frNow");
+  if(now){
+    now.replaceChildren();
+    if(picture){
+      const amount=document.createElement("strong");
+      amount.textContent=(lines.net.match(/£[\d,]+/)||[""])[0];
+      now.append("FrontRunner ", amount, " net paid now.");
+    }
+  }
+  const fig=document.getElementById("frPocketFig");
+  if(fig) fig.textContent=picture ? lines.amount : "";
+  set("frPocketLine", picture ? lines.pocket : "");
+  const wrap=document.getElementById("frRedemptions");
+  if(wrap) wrap.hidden=!picture || !lines.showRedemptions;
+  set("frClears", picture && lines.showRedemptions ? lines.clearing : "");
+}
+function paintRouteCompare(picture, gross, addOn){
+  const host=document.getElementById("frRouteCompare");
+  if(!host) return;
+  if(!picture || !Number.isFinite(picture.netLoan)){ host.innerHTML=""; return; }
+  const legal=Number.isFinite(picture.legal)?picture.legal:DEFAULT_LEGAL_ALLOWANCE;
+  const contingencyAmount=Number.isFinite(picture.contingency)&&picture.contingency>0?picture.contingency:DEFAULT_CONTINGENCY;
+  const contingency=addOn?contingencyAmount:0;
+  const pocket=Number.isFinite(picture.cashToBorrower)?Math.round(picture.cashToBorrower):0;
+  const redemptions=Number.isFinite(picture.redemptions)?Math.round(picture.redemptions):0;
+  const grossN=Number(gross);
+  const sums=Number.isFinite(grossN)&&grossN>0?reconcileFrontRunner({ pocket, redemptions, mainNet:picture.netLoan, frGross:grossN, legal, contingency }):null;
+  host.innerHTML=routeComparisonHtml({
+    original:Math.round(picture.netLoan),
+    raised:sums?sums.raised:null,
+    paidNow:pocket+redemptions,
+    cost:sums?sums.cost:null,
+    legal:sums?sums.legal:legal,
+    contingency:sums?sums.contingency:contingency,
+  });
+}
+function paintFrontRunnerWalk(picture, gross, available){
+  const set=(id, text)=>{ const el=document.getElementById(id); if(el) el.textContent=text||""; };
+  paintRedemptionSplit(available ? picture : null);
+  const source=document.getElementById("front_runner_amount");
+  const box=document.getElementById("frPocketAmount");
+  const range=document.getElementById("frPocketSlider");
+  if(source && range){
+    range.min=source.min||"0";
+    range.max=source.max||range.max;
+    range.step="5000";
+    if(!livePocketRange && document.activeElement!==range){
+      const snapped=Math.round(Number(source.value||0)/5000)*5000;
+      range.value=String(Math.min(Number(range.max), Math.max(Number(range.min), snapped)));
+    }
+  }
+  if(box && source && document.activeElement!==box) box.value=source.value?`£${Number(source.value).toLocaleString("en-GB")}`:"";
+  const boostYes=document.querySelector('input[name="fr_boost"]:checked')?.value==="Yes";
+  const contingencyChoice=document.querySelector('input[name="fr_add_contingency"]:checked')?.value||"";
+  const addOn=boostYes && contingencyChoice==="Yes";
+  paintRouteCompare(picture, gross, addOn);
+  const boostPanel=document.getElementById("frBoostYes");
+  if(boostPanel) boostPanel.hidden=!boostYes;
+  const boostField=document.getElementById("boost_yes");
+  if(boostField) boostField.value=document.querySelector('input[name="fr_boost"]:checked')?.value||"";
+  const contingencyField=document.getElementById("contingency_yes");
+  if(contingencyField) contingencyField.value=contingencyChoice;
+  const chosen=document.getElementById("front_runner_add_contingency");
+  if(chosen) chosen.value=contingencyChoice;
+  const raisedField=document.getElementById("raised_main_loan");
+  if(!available || !picture || !Number.isFinite(gross)){
+    set("frNetFig", available && picture ? roundedPounds(picture.frontRunnerTotal) : "");
+    set("frGrossFig", "to confirm");
+    set("frRepaid", available ? "Repays as to confirm." : "");
+    set("frBalance", "");
+    set("frBalanceLine", "");
+    set("frCompletionOpen", "");
+    set("frCompletionRepay", "");
+    set("frCompletionLeft", "");
+    set("frMainPays", "");
+    set("frTotalLine", "");
+    set("frReceiveNote", "");
+    set("frPremiumLine", "");
+    set("frCostNote", "");
+    set("frRaise", "");
+    set("frBoostYesLabel", "Yes");
+    set("frBoostNoLabel", "No");
+    set("frOriginal", "");
+    set("frRaised", "");
+    set("frCostLine", "");
+    set("frLegalLine", "");
+    set("frRaisedEquation", "");
+    set("frContingencyQ", "");
+    if(raisedField) raisedField.value="";
+    return;
+  }
+  const legal=Number.isFinite(picture.legal)?picture.legal:DEFAULT_LEGAL_ALLOWANCE;
+  const contingencyAmount=Number.isFinite(picture.contingency)&&picture.contingency>0?picture.contingency:DEFAULT_CONTINGENCY;
+  const story=roundedFrontRunner({
+    pocket:picture.cashToBorrower,
+    redemptions:picture.redemptions,
+    mainNet:picture.netLoan,
+    frGross:gross,
+  });
+  const sums=reconcileFrontRunner({
+    pocket:story.pocket,
+    redemptions:story.redemptions,
+    mainNet:story.main,
+    frGross:story.gross,
+    legal,
+    contingency:addOn?contingencyAmount:0,
+  });
+  if(!sums || story.cost==null) return;
+  const breakdown=boostBreakdown(sums);
+  set("frRepaid", `Repays as ${roundedPounds(story.gross)}*.`);
+  set("frMainPays", mainLoanPaysLine(story.main, story.gross));
+  set("frCompletionOpen", `Your ${roundedPounds(story.main)} main loan completes.`);
+  set("frCompletionRepay", `The Front Runner (${roundedPounds(story.gross)}*) is repaid from it straight away.`);
+  set("frCompletionLeft", `That leaves you with ${roundedPounds(story.completion)}.`);
+  set("frBalanceLine", "");
+  set("frTotalLine", `Total you receive: ${roundedPounds(story.total)}`);
+  set("frReceiveNote", receiveBreakdownLine({ net: story.net, left: story.completion, main: story.main, gross: story.gross, total: story.total }));
+  set("frPremiumLine", `Cost: ${roundedPounds(story.cost)}`);
+  set("frCostNote", costNoteLine(story.net, story.gross));
+  set("frNetFig", roundedPounds(story.net));
+  set("frGrossFig", roundedPounds(story.gross));
+  set("frBalance", roundedPounds(story.completion));
+  set("frRaise", boostQuestionLine(story.main, story.cost));
+  set("frBoostYesLabel", boostYesOption({ raised: sums.boostedMain, legal, original: story.main, contingency: addOn ? contingencyAmount : 0 }));
+  set("frBoostNoLabel", boostNoOption({ original: story.main, total: story.total, gross: story.gross }));
+  set("frOriginal", boostYes ? `Original main loan ${roundedPounds(story.main)}` : "");
+  set("frRaised", boostYes ? `Raised main loan ${roundedPounds(sums.boostedMain)}` : "");
+  set("frCostLine", boostYes ? breakdown.cost : "");
+  set("frLegalLine", boostYes ? breakdown.legal : "");
+  set("frRaisedEquation", boostYes ? breakdown.equation : "");
+  set("frContingencyQ", boostYes ? contingencyQuestionLine(contingencyAmount) : "");
+  if(raisedField) raisedField.value=boostYes?String(sums.boostedMain):"";
+}
+let quotedGross=null, quotedFor="";
 let quoteSerial=0, quoteTimer=0;
 function scheduleFrontRunnerQuote(){
   clearTimeout(quoteTimer);
@@ -495,10 +994,13 @@ async function refreshFrontRunnerQuote(){
   const yes=document.getElementById("front_runner")?.value==="Yes";
   if(!results || !yes){ if(results) results.innerHTML=""; return; }
   const serial=++quoteSerial;
+  const view=illustrateFromAnswers(collect());
+  const key=walkKey(view.picture);
   const {j}=await api({action:"quote", answers:collect()});
-  if(serial!==quoteSerial) return;
-  if(!j || !j.ok || !j.grossLoan){ results.innerHTML=""; return; }
-  results.innerHTML=renderFrontRunnerFigures([`Net loan: ${j.netLoan}`,`Gross loan: ${j.grossLoan}`,`Mandatory redemptions total: ${j.redemptions}`]);
+  if(serial!==quoteSerial || !j || !j.ok || !Number.isFinite(j.frontRunnerGrossPounds)) return;
+  quotedGross=j.frontRunnerGrossPounds;
+  quotedFor=key;
+  paintFrontRunnerWalk(view.picture, quotedGross, true);
 }
 async function loadStaffProducts(){
   if(!assisted) return;
@@ -513,22 +1015,114 @@ async function loadStaffProducts(){
     if(current) select.value=current;
   }catch(e){}
 }
+function openDiagram(){
+  const root=document.getElementById("frontRunnerDiagram");
+  const button=root?.querySelector(".fr-cta");
+  if(!root || !button) return;
+  root.hidden=false;
+  const close=()=>{ root.hidden=true; button.removeEventListener("click", close); };
+  button.addEventListener("click", close);
+}
 function mountFrontRunner(){
-  const stepEl=document.querySelector('.step[data-i="4"]');
-  if(!stepEl) return;
+  const actions=document.querySelector("#ff .actions");
+  if(!actions) return;
   const holder=document.createElement("div");
   holder.innerHTML=frontRunnerSectionHtml({assisted});
-  stepEl.append(holder.firstElementChild);
-  document.body.insertAdjacentHTML("beforeend", introModalHtml()+speedModalHtml());
+  actions.before(holder.firstElementChild);
+  document.body.insertAdjacentHTML("beforeend", introModalHtml()+speedModalHtml()+frontRunnerDiagramHtml());
+  document.getElementById("openFrontRunnerDiagram")?.addEventListener("click", ()=>openDiagram());
+  const repaintFrontRunner=()=>{
+    const view=illustrateFromAnswers(collect());
+    paintFrontRunnerWalk(view.picture, quotedGross, document.getElementById("front_runner")?.value==="Yes" && view.picture.available);
+  };
+  document.querySelectorAll('input[name="fr_add_contingency"],input[name="fr_boost"]').forEach(el=>el.addEventListener("change", ()=>{ repaintFrontRunner(); updateFinancialReview(); }));
+  const commitPocket=(raw)=>{
+    const slider=document.getElementById("front_runner_amount");
+    if(!slider) return;
+    const floor=Number(slider.min)||0;
+    const maximum=Number(slider.max)||floor;
+    let next=money(raw);
+    next=Number.isFinite(next)?Math.round(next/5000)*5000:floor;
+    next=Math.min(maximum, Math.max(floor, next));
+    slider.dataset.pocketSet="1";
+    slider.value=String(next);
+    slider.dispatchEvent(new Event("input",{bubbles:true}));
+    slider.dispatchEvent(new Event("change",{bubbles:true}));
+  };
+  document.getElementById("frAdjustPocket")?.addEventListener("click", ()=>{
+    document.getElementById("frPocketPay")?.scrollIntoView({block:"center", behavior:"smooth"});
+    document.getElementById("frPocketAmount")?.focus();
+  });
+  document.getElementById("frPocketSlider")?.addEventListener("input", (event)=>commitPocket(event.target.value));
+  document.getElementById("frPocketAmount")?.addEventListener("change", (event)=>commitPocket(event.target.value));
+  document.getElementById("frPocketDown")?.addEventListener("click", ()=>{
+    const current=money(document.getElementById("frPocketAmount")?.value)||Number(document.getElementById("front_runner_amount")?.value)||0;
+    commitPocket(current-5000);
+  });
+  document.getElementById("frPocketUp")?.addEventListener("click", ()=>{
+    const current=money(document.getElementById("frPocketAmount")?.value)||Number(document.getElementById("front_runner_amount")?.value)||0;
+    commitPocket(current+5000);
+  });
   document.getElementById("declared")?.addEventListener("change", onDeclaredChange);
   loadStaffProducts();
 }
-function show(i){ step=Math.max(0,Math.min(4,i)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
+function show(i, opts){ step=Math.max(0,Math.min(4,Number.isFinite(i)?i:0)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
-  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; updateFinancialReview(); syncFrontRunner(); }
+  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; setScorecardChrome(step>=4); syncBranches(); updateFinancialReview(); syncFrontRunner(); noteLizzieStep(step);
+  if(opts&&opts.fromPop) return;
+  const marked=history.state&&Number.isInteger(history.state.ffStep)?history.state.ffStep:null;
+  for(const op of stepHistoryOps(marked, step)) history[op.method==="replace"?"replaceState":"pushState"]({ffStep:op.step}, "", location.href);
+}
+function goBack(){ clearErr(); if(step<=0) return; if(history.state&&history.state.ffStep===step) history.back(); else show(step-1); }
+window.addEventListener("popstate", (event)=>{
+  const next=event.state&&Number.isInteger(event.state.ffStep)?event.state.ffStep:0;
+  show(next,{fromPop:true});
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+const lizzieStepVisits={};
+let lizzieIdleTimer=0;
+function lizzieTyping(){
+  const el=document.activeElement;
+  if(!el) return false;
+  if(el.tagName==="TEXTAREA") return true;
+  if(el.tagName!=="INPUT") return false;
+  return ["text","email","tel","search","number","password"].includes(String(el.type||"text").toLowerCase());
+}
+function lizzieOffered(){
+  try{ return sessionStorage.getItem("posfin_lizzie_call")==="1"; }catch(e){ return false; }
+}
+function maybeLizzieCall(phone, opts){
+  if(!(opts && opts.allowFocused) && lizzieTyping()) return;
+  const number=phone||document.getElementById("phone")?.value||"";
+  if(!number || lizzieOffered()) return;
+  const root=document.getElementById("lizzieCall");
+  if(!root || root.hidden===false) return;
+  try{ sessionStorage.setItem("posfin_lizzie_call","1"); }catch(e){}
+  root.hidden=false;
+}
+function noteLizzieStep(i){
+  lizzieStepVisits[i]=(lizzieStepVisits[i]||0)+1;
+  if(lizzieStepVisits[i]>=3) maybeLizzieCall();
+}
+function armLizzieIdle(){
+  clearTimeout(lizzieIdleTimer);
+  lizzieIdleTimer=setTimeout(()=>maybeLizzieCall(undefined, {allowFocused:true}), LIZZIE_IDLE_MS);
+}
+async function acceptLizzieCall(){
+  const broker=/chris/i.test(new URLSearchParams(location.search).get("b")||"")?"Chris":"Byron";
+  const stamp=document.getElementById("lizzie_call_requested_at");
+  const who=document.getElementById("lizzie_call_broker");
+  if(stamp && !stamp.value) stamp.value=new Date().toISOString();
+  if(who) who.value=broker;
+  const root=document.getElementById("lizzieCall");
+  if(root) root.hidden=true;
+  try{
+    await api({action:"lizzie_call", broker, later:false, accepted:true, name:document.getElementById("full_name")?.value||"", phone:document.getElementById("phone")?.value||"", email:document.getElementById("email")?.value||""});
+  }catch(e){}
+}
 function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="status "+(c||""); }
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
-function showErr(errs){ clearErr(); const entries=Object.entries(errs||{}); const fieldLevel=entries.some(([k])=>/^prop_\d+_/.test(k)); let first=null, firstEl=null; for(const [k,m] of entries){ if(fieldLevel && k==="additional_properties") continue; const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad");} if(first===null && (el||e)){ first=k; firstEl=el||e; } } if(firstEl && typeof firstEl.scrollIntoView==="function") firstEl.scrollIntoView({behavior:"smooth",block:"center"}); return first; }
+function showErr(errs){ clearErr(); const entries=Object.entries(errs||{}); const fieldLevel=entries.some(([k])=>/^prop_\d+_/.test(k)); let first=null, firstEl=null; for(const [k,m] of entries){ if(fieldLevel && k==="additional_properties") continue; const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad"); const group=el.type==="hidden"?el.parentElement?.querySelector(".choice-row"):null; if(group) group.classList.add("bad");} if(first===null && (el||e)){ first=k; firstEl=(el&&el.type==="hidden"?el.parentElement?.querySelector(".choice-row"):null)||el||e; } } if(firstEl && typeof firstEl.scrollIntoView==="function") firstEl.scrollIntoView({behavior:"smooth",block:"center"}); return first; }
 function stepErrors(i){ const a=collect(), {errors}=S.validate(a,true,testMode); const keys=STEPS[i].f.map(x=>x[0]);if(i===1)keys.push("total_properties_owned","additional_properties"); const out={}; for(const k of keys) if(errors[k]) out[k]=errors[k]; if(i===1) for(const [k,v] of Object.entries(errors)) if(/^prop_\d+_/.test(k)) out[k]=v; return out; }
 function stepForKey(k){ if(k==="total_properties_owned"||k==="additional_properties"||/^prop_\d+_/.test(k)) return 1; if(FRONT_RUNNER_KEYS.includes(k)) return 4; return STEPS.findIndex(s=>s.f.some(x=>x[0]===k)); }
 function commitFocus(){ const el=document.activeElement; if(el && el!==document.body && typeof el.blur==="function") el.blur(); }
@@ -537,22 +1131,33 @@ function setMode(m, why){ mode=m; const el=$("#mode");
   el.className="mode"+(m==="local"?" local":"");
   const fb=$("#fallback"); if(fb) fb.classList.toggle("hide", m!=="local");
   if(m==="local" && why) console.warn("factfind fallback:", why); }
+function paintTestBanner(){
+ const banner=$("#previewBanner");
+ let named=namedTest;
+ try { named=named||looksLikeTestLead(collect()); } catch(e) {}
+ const on=!!(showTestBanner||explicitTestJourney()||named);
+ if(banner){
+  banner.textContent=on?"TEST ENVIRONMENT, not a live submission":"";
+  banner.classList.toggle("hide",!on);
+ }
+ document.body.classList.toggle("has-test-banner",on);
+}
 function setTestMode(t){ testMode=!!t;
- const banner=$("#previewBanner"), notice=$("#previewNotice");
- if(banner) banner.textContent=testMode?"PREVIEW · TEST DATABASE · DO NOT ENTER REAL PERSONAL DETAILS":"";
+ const notice=$("#previewNotice");
  if(notice) notice.textContent=testMode?"PREVIEW: do not enter real personal details. Use made-up test data only. Test submissions are stored in the preview database and send a reference-only test alert to Byron. No personal details are included in that alert and nothing is sent to a lender.":"";
- document.querySelectorAll(".test-only").forEach(e=>e.classList.toggle("hide",!testMode)); }
+ document.querySelectorAll(".test-only").forEach(e=>{ if(e.id==="previewBanner") return; e.classList.toggle("hide",!testMode); });
+ paintTestBanner(); }
 let lastHealth=0;
 async function checkHealth(){
   lastHealth=Date.now();
   try{ const r=await fetch("/api/factfind",{method:"GET",cache:"no-store"}); const h=await r.json();
-    setTestMode(h.testMode===true || h.testRun===true);
+    showTestBanner=h.showTestBanner===true; setTestMode(h.testMode===true || h.testRun===true || explicitTestJourney());
     if(looksLikeTestLead(collect())) namedTest=true;
     if(h.ready){ setMode("server"); return true; }
     setMode("local", h.reason||h.db||"not_ready"); return false;
   }catch(e){ setTestMode(testMode); setMode("local","health_unreachable"); return false; }
 }
-function showCode(c){ code=c; $("#codeOut").textContent=c; $("#linkOut").value=location.origin+"/fact-find?resume="+encodeURIComponent(c); $("#resume").classList.add("show"); try{sessionStorage.setItem("posfin_ff_resume", c);}catch(e){} try{var u=new URL(location.href);u.searchParams.delete("resume");history.replaceState(null,"",u.pathname+u.search+u.hash);}catch(e){} }
+function showCode(c){ code=c; $("#codeOut").textContent=c; $("#linkOut").value=location.origin+"/fact-find?resume="+encodeURIComponent(c); $("#resume").classList.add("show"); try{sessionStorage.setItem("posfin_ff_resume", c);}catch(e){} try{var u=new URL(location.href);u.searchParams.delete("resume");history.replaceState({ffStep:step},"",u.pathname+u.search+u.hash);}catch(e){} }
 
 function attribution(){ try{ return JSON.parse(sessionStorage.getItem("posfin_attr_v1")||"{}")||{}; }catch(e){ return {}; } }
 async function api(body){ body={...body,attribution:attribution()}; let r; try{ r=await fetch("/api/factfind",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); }catch(e){ return {status:0,j:{error:"network"}}; } let j={}; try{j=await r.json();}catch(e){} return {status:r.status,j}; }
@@ -624,9 +1229,13 @@ async function submit(){
       if(!j.ok){ if(j.fieldErrors){ const k=showErr(j.fieldErrors); const si=stepForKey(k); if(si>=0) show(si); } setStatus(j.message||"Could not submit. Please check your answers.","bad"); return; }
       if(j.testMode||looksLikeTestLead(collect())) namedTest=true;
       if(!(testMode||namedTest)&&metaLead.marketing!==false) trackMetaLead(metaLead.event_id);
-      const summary=routeCard(collect())+renderScorecard(collect())+renderProperties(collect());
-      $("#ff").innerHTML='<h2>Your fact find is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p>'+summary+'<p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
+      const phone=document.getElementById("phone")?.value||"";
+      const summary=scorecardHtml(scenarioGross);
+      $("#ff").innerHTML='<h2>Your scorecard is saved</h2><p id="submittedReference"></p><p>Thank you. We will review your declared figures and confirm the outstanding details together.</p><p>Your Lending Options Report has been prepared. It is released on a short call with Byron, Chris or Lizzie.</p>'+summary+'<p><a class="btn btn-primary" href="'+CAL+'" target="_blank" rel="noopener">Book your call</a></p><p><a href="/">Back to the home page</a></p>';
+      setScorecardChrome(true);
+      maybeLizzieCall(phone, {allowFocused:true});
       $("#submittedReference").textContent="Reference: "+j.reference+((testMode||namedTest)?" — test, excluded from live lead counts and alerts":"");
+      paintTestBanner();
       window.scrollTo({top:0,behavior:"smooth"});
     } else {
       // Never pretend a local-only submit reached us. Re-check the server once, else show the not-sent panel.
@@ -652,13 +1261,14 @@ $("#next").addEventListener("click",async()=>{
   finally{ nextBusy=false; if($("#next")){ $("#next").disabled=false; if($("#next").textContent==="Saving…") $("#next").textContent=step===4?"Submit fact find":"Continue"; } }
   window.scrollTo({top:0,behavior:"smooth"});
 });
-$("#back").addEventListener("click",()=>{ clearErr(); show(step-1); });
+$("#back").addEventListener("click", goBack);
+$("#steps").addEventListener("click", (event)=>{ if(event.target.closest("[data-step-back]")) goBack(); });
 $("#save").addEventListener("click",()=>save(false));
 $("#resumeBtn").addEventListener("click",()=>resume($("#resumeCode").value));
 $("#linkOut").addEventListener("focus",e=>e.target.select());
 
 // init
-show(0); await checkHealth(); $("#ff").inert=false;
+paintTestBanner(); show(0); armLizzieIdle(); document.addEventListener("input", armLizzieIdle, true); document.addEventListener("keydown", armLizzieIdle, true); await checkHealth(); $("#ff").inert=false;
 const q=new URLSearchParams(location.search);
 let storedResume="", navigation="navigate";
 try{ storedResume=sessionStorage.getItem("posfin_ff_resume")||""; }catch(e){}
@@ -668,6 +1278,7 @@ const resumeToken=resumeDecision.token;
 if(resumeDecision.clearStored){ try{ sessionStorage.removeItem("posfin_ff_resume"); }catch(e){} }
 const p=S.normalisePurpose(q.get("purpose") ?? q.get("loanPurpose") ?? q.get("loan_purpose")); if(p && O.purpose.includes(p)) document.getElementById("purpose").value=p;
 const pt=q.get("asset"); if(pt && O.asset_type.includes(pt)) document.getElementById("asset_type").value=pt;
+applyFieldDefaults();
 syncBranches();
 if(!resumeToken&&(isLand({asset_type:pt})||q.get("lane")==="land"))startLand({...collect(),asset_type:pt||"Land"});
 if(resumeToken){ $("#resbox").open=true; $("#resumeCode").value=resumeToken; resume(resumeToken); }
@@ -676,4 +1287,4 @@ $("#retryBtn").addEventListener("click",async()=>{ setStatus("Checking…"); con
 /* Clear a field's error as soon as the user edits it */
 document.addEventListener("input", clearOne, true);
 document.addEventListener("change", clearOne, true);
-function clearOne(ev){ const el=ev.target; if(!el||!el.id) return; if(el.dataset&&el.dataset.dob) syncDob(el.dataset.dob); const key=el.dataset&&el.dataset.dob?el.dataset.dob:el.id; const errs=stepErrors(step); if(!errs[key]){ const e=document.getElementById("e_"+key); if(e) e.textContent=""; el.classList.remove("bad"); const hidden=document.getElementById(key); if(hidden) hidden.classList.remove("bad"); } if(!Object.keys(errs).length){ const status=$("#status"); if(status&&status.textContent.startsWith("Please check the highlighted answers")) setStatus(""); } if(["full_name","company_name","notes"].includes(el.id)&&looksLikeTestLead(collect())) namedTest=true; syncFrontRunner(); }
+function clearOne(ev){ const el=ev.target; if(!el||!el.id) return; if(el.dataset&&el.dataset.dob) syncDob(el.dataset.dob); const key=el.dataset&&el.dataset.dob?el.dataset.dob:el.id; const errs=stepErrors(step); if(!errs[key]){ const e=document.getElementById("e_"+key); if(e) e.textContent=""; el.classList.remove("bad"); const hidden=document.getElementById(key); if(hidden) hidden.classList.remove("bad"); } if(!Object.keys(errs).length){ const status=$("#status"); if(status&&status.textContent.startsWith("Please check the highlighted answers")) setStatus(""); } if(["full_name","company_name","notes"].includes(el.id)&&looksLikeTestLead(collect())) namedTest=true; livePocketRange=el.id==="frPocketSlider"; if(el.id==="front_runner_amount"||el.id==="frPocketSlider"){ const pocket=document.getElementById("front_runner_amount"); if(pocket) pocket.dataset.pocketSet="1"; } syncFrontRunner(); livePocketRange=false; }

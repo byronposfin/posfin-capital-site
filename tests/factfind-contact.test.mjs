@@ -16,7 +16,7 @@ const adult = {
   property_experience: '1 property', security_postcode: 'SW1A 1AA', property_value: '500000',
   bedrooms: '2', rental_status: 'Not let', loan_amount: '200000', purpose: 'Property purchase',
   timescale: 'Within a month', charge_position: 'First charge — replacing/clearing the current lender',
-  first_charge_lender: 'NONE', redemption_structure: 'Not sure — discuss on call',
+  first_charge_lender: 'NONE', redemption_structure: 'Add on top of requested amount',
   legal_buffer: '0', contingency_buffer: '0', panel_solicitor_opt_in: 'Not sure — discuss on call',
   credit_profile: 'Excellent — clean credit history', contact_consent: true,
 };
@@ -41,9 +41,12 @@ test('date of birth is a real past date and the applicant is 18 or over', () => 
   assert.match(validate({ ...adult, applicant_dob: '2015-06-01' }, true, false).errors.applicant_dob, /18 or over/);
   const joint = validate({ ...adult, ownership: 'Joint with spouse or partner', applicant_2_dob: '1982-06-01' }, true, false);
   assert.equal(joint.errors.applicant_2_dob, undefined);
-  assert.equal(joint.clean.applicant_2_dob, '1982-06-01');
-  const dropped = validate({ ...adult, ownership: 'Personal name — sole owner', applicant_2_dob: '1982-06-01' }, true, false);
+  assert.equal(joint.clean.applicant_2_dob, undefined);
+  assert.equal(joint.clean.joint_owner_details_pending, true);
+  const dropped = validate({ ...adult, ownership: 'Personal name — sole owner', applicant_2_dob: '1982-06-01', joint_owner_name: 'Sam Example', joint_owner_dob: '1982-06-01' }, true, false);
   assert.equal(dropped.clean.applicant_2_dob, undefined);
+  assert.equal(dropped.clean.joint_owner_details_pending, undefined);
+  assert.equal(dropped.clean.joint_owner_name, undefined);
 });
 
 test('a TEST name is still detected when phone and date of birth are ordinary', () => {

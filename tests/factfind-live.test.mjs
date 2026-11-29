@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { looksLikeTestLead, referencePrefix, responseTestMode } from '../lib/ff-test-lead.js';
-import { createSingleFlight, resumeTokenForLoad } from '../lib/ff-save-queue.js';
+import { createSingleFlight, resumeTokenForLoad, stepHistoryOps } from '../lib/ff-save-queue.js';
 import { displayAddress, renderProperties } from '../lib/ff-properties.js';
 import { parseServiceAccount, resolveServiceAccount } from '../lib/lead-email.js';
 import { deliveryDecision } from '../lib/lead-notify.js';
@@ -77,6 +77,14 @@ test('a saved resume code opens that draft, and a later Land link in the same ta
   assert.deepEqual(resumeTokenForLoad({ handedOff: 'ABCD-EFGH-JKLM', stored: 'ABCD-EFGH-JKLM', navigation: 'navigate' }), { token: 'ABCD-EFGH-JKLM', clearStored: false });
   assert.deepEqual(resumeTokenForLoad({ stored: 'ABCD-EFGH-JKLM', navigation: 'reload' }), { token: 'ABCD-EFGH-JKLM', clearStored: false });
   assert.deepEqual(resumeTokenForLoad({ stored: 'ABCD-EFGH-JKLM', navigation: 'navigate' }), { token: '', clearStored: true });
+  assert.deepEqual(stepHistoryOps(null, 0), [{ method: 'replace', step: 0 }]);
+  assert.deepEqual(stepHistoryOps(0, 1), [{ method: 'push', step: 1 }]);
+  assert.deepEqual(stepHistoryOps(0, 3), [
+    { method: 'push', step: 1 },
+    { method: 'push', step: 2 },
+    { method: 'push', step: 3 },
+  ]);
+  assert.deepEqual(stepHistoryOps(3, 3), []);
 });
 
 test('Gmail credentials accept a private key stored with escaped newlines and fall back to the other env var', () => {
