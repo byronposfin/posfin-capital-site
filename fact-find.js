@@ -9,7 +9,7 @@ import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261121-factfind";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
 import * as S from "/lib/ff-schema.js?v=20261129-frcharge";
-import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, POCKET_MIN, defaultSlider, frontRunnerDiagramHtml, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-calc";
+import { ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, STAFF_KEYS, UNAVAILABLE_LINE, POCKET_MIN, defaultSlider, frontRunnerDiagramHtml, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-flow";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-frcharge";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
 (function(){/* also capture when /fact-find is the landing page */try{var K="posfin_attr_v1",q=new URLSearchParams(location.search),a=JSON.parse(sessionStorage.getItem(K)||"null");
@@ -58,7 +58,7 @@ const STEPS = [
   ["second_charge_provider","Second-charge lender *",{full:1}],
   ["second_charge_balance","Second-charge balance *",{ph:"£40,000"}],
   ["restrictions","Any title restrictions? *",{}],
-  ["restriction_details","Describe the restriction *",{full:1}],
+  ["restriction_details","Please describe the restriction",{full:1}],
   ["redemption_structure","Mandatory redemptions are added on top of the amount you want to receive *",{full:1}]]},
  {t:"Credit & consent", s:"Your credit profile and the best time to contact you.", f:[
   ["legal_buffer","Your legal allowance choice *",{}],
@@ -528,13 +528,26 @@ function paintFrontRunnerWalk(picture, gross, available){
     calc.step=source.step||"1000";
     if(document.activeElement!==calc) calc.value=source.value;
   }
+  const contingent=picture && Number.isFinite(picture.contingency) ? picture.contingency : 0;
+  const addOn=document.querySelector('input[name="fr_add_contingency"]:checked')?.value==="Yes";
+  const ask=document.getElementById("frContingencyAsk");
+  if(ask) ask.hidden=!(contingent>0);
+  set("frContingencyQ", contingent>0 ? `Do you also want the ${roundedPounds(contingent)} contingency added?` : "");
+  const chosen=document.getElementById("front_runner_add_contingency");
+  if(chosen) chosen.value=addOn?"Yes":(document.querySelector('input[name="fr_add_contingency"]:checked')?"No":"");
   if(!available || !picture || !Number.isFinite(gross)){
     set("frNetFig", available && picture ? roundedPounds(picture.frontRunnerTotal) : "");
     set("frGrossFig", "to confirm");
+    set("frNow", available && picture && Number.isFinite(picture.frontRunnerTotal) ? `Front Runner ${roundedPounds(picture.frontRunnerTotal)} net, paid now.` : "");
+    set("frRepaid", available ? "Repays as to confirm gross." : "");
     set("frCost", "");
     set("frBalance", "");
+    set("frBalanceLine", "");
+    set("frTotalLine", "");
+    set("frPremiumLine", "");
     set("frRaise", "");
     set("frRaiseFigures", "");
+    set("frBreakdown", "");
     return;
   }
   const sums=reconcileFrontRunner({
@@ -543,17 +556,26 @@ function paintFrontRunnerWalk(picture, gross, available){
     mainNet:picture.netLoan,
     frGross:gross,
     legal:picture.legal,
-    contingency:picture.contingency,
+    contingency:addOn?picture.contingency:0,
   });
   if(!sums) return;
+  set("frNow", `Front Runner ${roundedPounds(sums.frNet)} net, paid now.`);
+  set("frRepaid", `Repays as ${roundedPounds(sums.frGross)} gross.`);
+  set("frBalanceLine", `Balance to you at completion ${roundedPounds(sums.completionBalance)}.`);
+  set("frTotalLine", `Total you receive ${roundedPounds(sums.totalReceived)}.`);
+  set("frPremiumLine", `Cost ${roundedPounds(sums.cost)}.`);
   set("frNetFig", roundedPounds(sums.frNet));
   set("frGrossFig", roundedPounds(sums.frGross));
   set("frCost", `Gross ${roundedPounds(sums.frGross)}. Cost ${roundedPounds(sums.cost)}.`);
   set("frReminder", `You're receiving ${roundedPounds(sums.frNet)} in total: ${roundedPounds(sums.redemptions)} clears your redemptions and ${roundedPounds(sums.pocket)} goes in your pocket.`);
   set("frMainPays", `Your main loan of ${roundedPounds(sums.mainNet)} net pays off the Front Runner gross of ${roundedPounds(sums.frGross)}, all done for you, nice and easy.`);
   set("frBalance", roundedPounds(sums.completionBalance));
+  const parts=[`${roundedPounds(sums.original)} original`, `${roundedPounds(sums.cost)} Front Runner cost`];
+  if(sums.legal>0) parts.push(`${roundedPounds(sums.legal)} legal allowance`);
+  if(addOn && sums.contingency>0) parts.push(`${roundedPounds(sums.contingency)} contingency`);
+  set("frBreakdown", `Raised main loan ${roundedPounds(sums.boostedMain)} = ${parts.join(" + ")}.`);
   set("frRaise", `Would you like the main loan raised to cover the Front Runner cost so you still get your original ${roundedPounds(sums.original)}?`);
-  set("frRaiseFigures", `No: balance to you at completion ${roundedPounds(sums.completionBalance)}. Yes: the main loan would be ${roundedPounds(sums.mainNet + sums.frGross)}.`);
+  set("frRaiseFigures", `No: balance to you at completion ${roundedPounds(sums.completionBalance)}. Yes: the main loan would be ${roundedPounds(sums.boostedMain)}.`);
 }
 let quotedGross=null, quotedFor="";
 let quoteSerial=0, quoteTimer=0;
@@ -603,6 +625,10 @@ function mountFrontRunner(){
   stepEl.append(holder.firstElementChild);
   document.body.insertAdjacentHTML("beforeend", introModalHtml()+speedModalHtml()+frontRunnerDiagramHtml());
   document.getElementById("openFrontRunnerDiagram")?.addEventListener("click", ()=>openDiagram());
+  document.querySelectorAll('input[name="fr_add_contingency"]').forEach(el=>el.addEventListener("change", ()=>{
+    const view=illustrateFromAnswers(collect());
+    paintFrontRunnerWalk(view.picture, quotedGross, document.getElementById("front_runner")?.value==="Yes" && view.picture.available);
+  }));
   document.getElementById("frCalcPocket")?.addEventListener("input", ()=>{
     const slider=document.getElementById("front_runner_amount");
     const calc=document.getElementById("frCalcPocket");
