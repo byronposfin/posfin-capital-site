@@ -6,7 +6,7 @@ import { routeCard, LIKELY_ROUTE_SECOND, LIKELY_ROUTE_SECOND_IN_TERM, LIKELY_ROU
 import { addressIsConfirmed } from "../lib/ff-address-picker.js";
 import { priceNhf } from "../lib/ff-frontrunner-pricing.js";
 import { frontRunnerDiagramHtml, renderLoanScenarios, renderRequirementsLetter } from "../lib/ff-front-runner.js";
-import { LIZZIE_CALL_HTML, LIZZIE_CALL_LINE, LIZZIE_CALL_NO, LIZZIE_CALL_YES, LIZZIE_IDLE_MS, LIZZIE_LINE, PURPOSE_CHIPS, applyChip, planFromTypedHeadline, purposeStoryHtml, storyFromAnswers } from "../lib/ff-story.js";
+import { LIZZIE_CALL_HTML, LIZZIE_CALL_LINE, LIZZIE_CALL_MINUTES, LIZZIE_CALL_NO, LIZZIE_CALL_YES, LIZZIE_IDLE_MS, LIZZIE_LINE, PURPOSE_CHIPS, applyChip, planFromTypedHeadline, purposeStoryHtml, storyFromAnswers } from "../lib/ff-story.js";
 import { buildLorModel, lorSnapshot } from "../lib/lor-report.js";
 
 test("the route follows first charge, second charge, and a mortgage still in term", () => {
@@ -75,6 +75,8 @@ test("a chosen address is confirmed once, and the Front Runner hero keeps typica
   assert.doesNotMatch(story, /byron\.webp/);
   assert.equal(LIZZIE_LINE, "I'm Lizzie, I'll guide you through this.");
   assert.equal(LIZZIE_CALL_LINE, "If you have any troubles, I can give you a call now to run through it for you.");
+  assert.equal(LIZZIE_CALL_MINUTES, "It'll take no longer than 3–5 minutes.");
+  assert.match(LIZZIE_CALL_HTML, /lizzie-call-note/);
   assert.equal(LIZZIE_CALL_YES, "Yes, please call me now");
   assert.equal(LIZZIE_CALL_NO, "No thank you, I'll fill it in");
   assert.equal(LIZZIE_IDLE_MS, 50000);
