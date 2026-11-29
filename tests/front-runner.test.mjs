@@ -396,6 +396,12 @@ test('property answers and the illustration can be repeated on the lending optio
   assert.match(model.text, /HSBC UK/);
   assert.match(model.text, /Mortgage Expiring Within Three Months/);
   assert.match(model.text, /Front Runner: Yes/);
+  assert.match(model.text, /This Front Runner is an unregulated product, so the statutory protections that apply to regulated credit do not apply to it/);
+  assert.match(model.text, /YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT/);
+  const popup = readFileSync(new URL('../lib/ff-front-runner.js', import.meta.url), 'utf8');
+  assert.match(popup, /Posfin Capital is authorised and regulated as a credit broker\. This Front Runner is an unregulated product, so the statutory protections that apply to regulated credit do not apply to it\./);
+  assert.doesNotMatch(popup, /statutory protections that apply to that status still apply/);
+  assert.match(popup, /Your home may be repossessed if you do not keep up repayments on a mortgage or any other debt secured on it\./);
   assert.match(model.text, /Charges and redemptions: Add on top of requested amount/);
   assert.match(model.text, /Solicitor choice: Panel solicitor/);
   assert.doesNotMatch(model.text, /247,?000|interest rate|\bapr\b|12%|90 days/i);
