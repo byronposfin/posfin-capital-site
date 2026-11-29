@@ -271,9 +271,14 @@ html,body{overflow-x:clip}
 .lizzie-hi{margin:0;font:700 20px/1.3 var(--serif);color:#071427}
 .lizzie-sub{margin:4px 0 0;color:#4F5F78;font-size:14px}
 .lizzie-call-note{margin:8px 0 0;font:600 15px/1.4 var(--sans);color:#1C3A4A}
+.lizzie-call-number{margin:12px 0 0;font:700 22px/1.2 var(--mono);letter-spacing:.04em;color:#0A7383}
 .lizzie-call-actions{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;margin-top:16px}
-.lizzie-call-actions .btn{flex:1 1 180px}
+.lizzie-call-actions .btn{flex:1 1 180px;text-align:center}
+.lizzie-call-actions .lizzie-call-now{flex:1 1 100%;background:#0A7383;color:#fff;font-weight:700;text-decoration:none}
+.lizzie-call-now:hover{background:#086272;color:#fff}
+.lizzie-call-now:focus-visible{outline:3px solid var(--navy-900);outline-offset:3px}
 @media(max-width:640px){.lizzie-call-actions{flex-direction:column}}
+@media(max-width:640px){.lizzie-call-actions .btn{flex-basis:auto;min-height:48px}}
 .story{grid-column:1/-1}
 .story-ask{margin:0 0 8px;font:650 18px/1.35 var(--serif);color:#071427}
 .story-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
@@ -384,7 +389,7 @@ html,body{overflow-x:clip}
   </aside>
 </main>
 <script type="importmap">
-{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-frnet","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261129-frseq","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261129-portfolio","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-oneline","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-minrepay","/lib/ff-story.js":"/lib/ff-story.js?v=20261129-oneline","/lib/ff-speech.js":"/lib/ff-speech.js?v=20261129-takehint","/lib/ff-address-picker.js":"/lib/ff-address-picker.js?v=20261129-polish","/lib/ff-choices.js":"/lib/ff-choices.js?v=20261129-exitsale","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
+{"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-frnet","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261129-frseq","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261129-portfolio","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-oneline","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-minrepay","/lib/ff-story.js":"/lib/ff-story.js?v=20261129-tapcall","/lib/ff-speech.js":"/lib/ff-speech.js?v=20261129-takehint","/lib/ff-address-picker.js":"/lib/ff-address-picker.js?v=20261129-polish","/lib/ff-choices.js":"/lib/ff-choices.js?v=20261129-exitsale","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261129-minrepay-page"></script>
+<script type="module" src="/fact-find.js?v=20261129-minrepay-page-tapcall"></script>
 </body></html>
