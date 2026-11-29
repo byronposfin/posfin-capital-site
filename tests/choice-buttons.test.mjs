@@ -136,6 +136,7 @@ test('one-line spoken answers keep 1,000 characters, and the longer boxes say ho
   const style = readFileSync(new URL('../fact-find.html', import.meta.url), 'utf8');
   assert.match(style, /\.tap-speak-hint\{[^}]*color:var\(--muted\)/);
   assert.match(style, /@media\(max-width:640px\)\{\.tap-speak-row\{flex-direction:column/);
+  assert.match(style, /@media\(max-width:640px\)\{[\s\S]*\.tap-speak-hint\{width:100%;flex:0 1 auto\}/);
 });
 
 test('speech buttons stay hidden until the browser can listen', () => {
