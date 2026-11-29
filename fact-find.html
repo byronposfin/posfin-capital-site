@@ -80,6 +80,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-500
 .resbox{margin:0 0 18px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .resbox summary{cursor:pointer;font-weight:600}
 .resrow{display:flex;gap:10px;margin-top:10px}.resrow input{flex:1}
+.forgot-code{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;padding:0;border:0;background:none;color:var(--brand-teal);font:700 15px/1.3 var(--sans);text-decoration:underline;cursor:pointer}
+.forgot-code:focus-visible{outline:3px solid var(--teal-500);outline-offset:3px}
+.forgot-panel{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.forgot-panel[hidden]{display:none}
+.forgot-panel p{margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
+.forgot-panel .btn{align-self:flex-start}
+@media(max-width:640px){.forgot-panel .btn{width:100%;align-self:stretch}}
 .mode{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:6px 8px;border-radius:6px;background:#E6F7F9;color:#0A7383;margin-left:8px;vertical-align:middle}
 .mode.local{background:#FFF4D6;color:#8A5A00}
 .status.warn{color:#8A5A00}
@@ -318,12 +325,25 @@ html,body{overflow-x:clip}
 <script>
 (function(){
   try{
-    var url=new URL(location.href), resume=url.searchParams.get("resume");
-    if(!resume) return;
-    sessionStorage.setItem("posfin_ff_resume", resume);
-    window.__posfinResumeCode=resume;
-    url.searchParams.delete("resume");
-    history.replaceState(null, "", url.pathname+url.search+url.hash);
+    var url=new URL(location.href), changed=false;
+    var resume=url.searchParams.get("resume");
+    if(resume){
+      sessionStorage.setItem("posfin_ff_resume", resume);
+      window.__posfinResumeCode=resume;
+      url.searchParams.delete("resume");
+      changed=true;
+    }
+    var hash=new URLSearchParams((url.hash||"").replace(/^#/, ""));
+    var recover=hash.get("recover");
+    if(recover){
+      sessionStorage.setItem("posfin_ff_recover", recover);
+      window.__posfinRecoverToken=recover;
+      hash.delete("recover");
+      var next=hash.toString();
+      url.hash=next?("#"+next):"";
+      changed=true;
+    }
+    if(changed) history.replaceState(null, "", url.pathname+url.search+url.hash);
   }catch(e){}
 })();
 </script>
@@ -355,6 +375,16 @@ html,body{overflow-x:clip}
 
   <details class="resbox" id="resbox"><summary>Already started? Resume with your code</summary>
     <div class="resrow"><input type="text" id="resumeCode" placeholder="e.g. ABCD-EFGH-JKLM" autocomplete="off" aria-label="Resume code"><button class="btn btn-ghost" type="button" id="resumeBtn">Resume</button></div>
+    <button class="forgot-code" type="button" id="forgotCode" aria-expanded="false" aria-controls="forgotPanel">Forgotten my code?</button>
+    <div class="forgot-panel" id="forgotPanel" hidden>
+      <p>Enter the mobile number, email, or both, that you used on this fact-find. If we have a saved draft, we will send a fresh code and a one-time link to that contact. Nothing is shown on this page.</p>
+      <label class="l" for="forgotPhone">Mobile</label>
+      <input type="tel" id="forgotPhone" inputmode="tel" autocomplete="tel" placeholder="07…" aria-label="Mobile number used on the fact-find">
+      <label class="l" for="forgotEmail">Email</label>
+      <input type="email" id="forgotEmail" autocomplete="email" placeholder="name@email.com" aria-label="Email address used on the fact-find">
+      <button class="btn btn-primary" type="button" id="forgotSend">Send my link</button>
+      <div class="status" id="forgotStatus" aria-live="polite"></div>
+    </div>
     <div class="status" id="resumeStatus"></div>
   </details>
 
@@ -386,5 +416,5 @@ html,body{overflow-x:clip}
 <script type="importmap">
 {"imports":{"/lib/ff-finance.js":"/lib/ff-finance.js?v=20261129-frnet","/lib/ff-properties.js":"/lib/ff-properties.js?v=20261129-frseq","/lib/ff-properties-ui.js":"/lib/ff-properties-ui.js?v=20261129-portfolio","/lib/ff-inputs.js":"/lib/ff-inputs.js?v=20261128-property2","/lib/ff-schema.js":"/lib/ff-schema.js?v=20261129-no-ai-call","/lib/ff-front-runner.js":"/lib/ff-front-runner.js?v=20261129-minrepay","/lib/ff-story.js":"/lib/ff-story.js?v=20261129-no-ai-call","/lib/ff-speech.js":"/lib/ff-speech.js?v=20261129-takehint","/lib/ff-address-picker.js":"/lib/ff-address-picker.js?v=20261129-polish","/lib/ff-choices.js":"/lib/ff-choices.js?v=20261129-exitsale","/lib/ff-frontrunner-pricing.js":"/lib/ff-frontrunner-pricing.js?v=20261129-feefloor"}}
 </script>
-<script type="module" src="/fact-find.js?v=20261130-no-ai-badge"></script>
+<script type="module" src="/fact-find.js?v=20261130-recover"></script>
 </body></html>
