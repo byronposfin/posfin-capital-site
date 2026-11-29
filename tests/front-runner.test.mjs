@@ -261,7 +261,7 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.equal(staffFieldsVisible(''), false);
   assert.equal(staffFieldsVisible('?assisted=1'), true);
   assert.equal(staffFieldsVisible('?assisted=0'), false);
-  assert.match(client, /Front Runner always requires any mandatory redemptions to be cleared first/);
+  assert.match(client, /Front Runner clears your mandatory redemptions first: the second charge and any mortgage arrears\. Not the first charge\. Clearing the first mortgage is optional\./);
   assert.match(client, /Legal allowance \(£\)/);
   assert.match(client, /Contingency \(£\)/);
   assert.match(client, /value="2000"/);
@@ -269,7 +269,10 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(client, /id="frSolicitorChosen"/);
   assert.doesNotMatch(client, /id="solicitor_option"/);
   assert.match(client, /zero costs upfront and zero processing costs/);
-  assert.match(client, /£1,560/);
+  assert.match(client, /valuation costs, depending on the loan-to-value/);
+  assert.match(client, /£1,560 on a regulated first charge loan/);
+  assert.match(client, /deposit held on account by your solicitor/);
+  assert.match(client, /offset against the solicitor&#39;s fees and comes back to you at completion/);
   assert.match(client, /3–5/);
   assert.doesNotMatch(client, /more historic/);
   assert.match(client, /Indicative only\. All figures and details must be confirmed by the lender\./);
@@ -300,8 +303,8 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(speed, /fr-modal-teal/);
   assert.match(speed, /How fast can Front Runner complete/);
   assert.match(speed, /id="frSpeedDays"/);
-  assert.match(speed, /fr-days-num[^>]*>3–5/);
-  assert.match(speed, /working days when everything is clean/);
+  assert.match(speed, /fr-days-kicker">Typically/);
+  assert.match(speed, /fr-days-line"><span class="fr-days-num[^>]*>3–5<\/span> working days when everything is clean/);
   assert.match(speed, /and there are no redemption delays/);
   assert.doesNotMatch(speed, /Typically three to five working days/);
   const costNote = "*This can also help you to advance, or help provide cash flow towards genuine processing costs if required, such as valuation, legals, nominal legals upfront, and any lender legal undertaking costs, which is typically a £1,500 deposit required on account.";

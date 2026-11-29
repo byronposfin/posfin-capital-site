@@ -62,9 +62,8 @@ test("a chosen address is confirmed once, and the Front Runner hero keeps typica
   assert.equal(addressIsConfirmed({ postcode: "SW1A 1AA", address: "", editing: false }), false);
   assert.equal(addressIsConfirmed({ postcode: "SW1A 1AA", address: "1 Test Street", editing: true }), false);
   const diagram = frontRunnerDiagramHtml();
-  assert.match(diagram, /fr-days-kicker">typically/);
-  assert.match(diagram, /fr-days-num[^>]*>3–5/);
-  assert.match(diagram, /working days when everything is clean/);
+  assert.match(diagram, /fr-days-kicker">Typically/);
+  assert.match(diagram, /fr-days-line"><span class="fr-days-num[^>]*>3–5<\/span> working days when everything is clean/);
   assert.match(diagram, /how quickly you respond/);
   assert.ok(diagram.indexOf("fr-hero") < diagram.indexOf("frPocket"));
   const form = readFileSync(new URL("../fact-find.js", import.meta.url), "utf8");
