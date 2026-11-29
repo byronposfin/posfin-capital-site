@@ -2,13 +2,13 @@ import {createLandJourney} from '/lib/ff-land-ui.js';
 import {isLand} from '/lib/ff-land.js';
 import { createPropertyEditor } from "/lib/ff-properties-ui.js?v=20261129-portfix";
 import { renderProperties } from "/lib/ff-properties.js?v=20261129-frseq";
-import { BRANCH_FIELDS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261104-live";
+import { BRANCH_FIELDS, FARM_FOLLOW_UPS, branchVisible, cleanBranches, routeCard } from "/lib/ff-routing.js?v=20261129-route";
 import { bindMoneyInput, bindPostcode } from "/lib/ff-inputs.js?v=20261128-property2";
 import { FINDER_MARKUP, bindSecurityAddressPicker, openPopout } from "/lib/ff-address-picker.js?v=20261129-frsplit";
-import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-staysrate";
+import { money, redemptionBreakdown, renderScorecard } from "/lib/ff-finance.js?v=20261129-chargestatus";
 import { looksLikeTestLead } from "/lib/ff-test-lead.js?v=20261129-frseq";
 import { createSingleFlight, resumeTokenForLoad } from "/lib/ff-save-queue.js?v=20261127-meta";
-import * as S from "/lib/ff-schema.js?v=20261129-frseq";
+import * as S from "/lib/ff-schema.js?v=20261129-farmfollow";
 import { DEFAULT_CONTINGENCY, DEFAULT_LEGAL_ALLOWANCE, ELIGIBILITY_LINE, FRONT_RUNNER_KEYS, MAIN_LOAN_COMPLETION_LABEL, STAFF_KEYS, UNAVAILABLE_LINE, pocketFloor, boostBreakdown, boostQuestionLine, contingencyQuestionLine, defaultSlider, frontRunnerDiagramHtml, frontRunnerPopupLines, frontRunnerSectionHtml, illustrateFromAnswers, introModalHtml, mainLoanPaysLine, pounds, reconcileFrontRunner, roundedPounds, speedModalHtml, staffFieldsVisible } from "/lib/ff-front-runner.js?v=20261129-frseq";
 import { loanAmountSteps, nearestLoanStep, loanAmountProblem, lenderGroups, matchLender, exitHelper, isRegulatedEnquiry, EXIT_OTHER, EXIT_OTHER_SALE, mapChargeStatus, SQFT_PER_SQM, parseAreaEntry, areaToSqft } from "/lib/ff-choices.js?v=20261129-exitsale";
 /* Attribution (first touch, this browser tab only): utm_* and ?b=bh|chris. Sent with the fact find; no cookies. */
@@ -41,13 +41,13 @@ const STEPS = [
   ["bathrooms","Number of bathrooms",{}],["reception_rooms","Number of reception rooms",{}],
   ["garden","Garden",{}],["parking","Parking",{}],["parking_spaces","How many cars?",{}],
   ["square_footage","Floor area (optional)",{full:1}],
-  ["property_first_charge_status","First charge status",{}],["first_charge_expiry_month","When did it expire?",{full:1}],
+  ["property_first_charge_status","First charge status *",{}],["first_charge_expiry_month","When did it expire?",{full:1}],
   ["property_tenure","Tenure",{}],["lease_years_remaining","Years remaining on the lease",{}],
   ["rental_status","Is the property let? *",{why:"Lenders need the monthly rent when the property is let. Choose Not let if nobody pays rent."}],
   ["ast_available","Do you have an AST (Assured Shorthold Tenancy) agreement in place or available?",{full:1,why:"It may be requested later, so please have it ready if you have one."}],
   ["rental_income_monthly","Monthly rental income *",{ph:"£1,200",why:"The rent received each month, in whole pounds."}]]},
  {t:"The loan", s:"Amount, purpose and how soon you need the funds.", f:[
-  ["loan_amount","Amount you want to receive *",{ph:"£250,000",full:1,why:"This is the amount you want in your pocket. Mandatory redemptions are added on top. Minimum £100,000, in £5,000 steps."}],["loan_basis","What does this amount mean?",{full:1}],["purpose","Purpose *",{}],["timescale","When do you need the funds? *",{}],["charge_position","Charge position *",{}],
+  ["loan_amount","Amount you want to receive *",{ph:"£250,000",full:1,why:"This is the amount you want in your pocket. Mandatory redemptions are added on top. Minimum £100,000, in £5,000 steps."}],["loan_basis","What does this amount mean?",{full:1}],["purpose","Purpose *",{}],["timescale","When do you need the funds? *",{}],["charge_position","Charge position *",{full:1}],
   ["exit_plan","How will the loan be repaid? (your exit) *",{full:1}],
   ["exit_plan_other","Please describe how the loan will be repaid *",{full:1}]]},
  {t:"Existing borrowing", s:"Any mortgages or charges already in place.", f:[
@@ -72,7 +72,7 @@ const STEPS = [
   ["ai_call_consent","I'm happy for Lizzie, Posfin's AI assistant, to handle the initial call with me before arranging the call with Byron or Chris, our senior brokers.",{full:1}],
   ["contact_consent","I agree to be contacted by Posfin Capital about my fact find *",{full:1}]]}
 ];
-STEPS[1].f.push(...BRANCH_FIELDS.map(f=>[f.key,f.label,{full:1}]));
+STEPS[1].f.push(...BRANCH_FIELDS.filter(f=>!f.retired).map(f=>[f.key,f.label,{full:1}]));
 const OPT = {...O,ownership:O.ownership,asset_type:O.asset_type,residential_type:O.residential_type,purpose:O.purpose,timescale:O.timescale,charge_position:O.charge_position,
   first_charge_status:O.first_charge_status,arrears:O.yns,second_charges:O.yns,restrictions:O.restrictions,credit_profile:O.credit_profile,credit_events:O.credit_events,missed_payments:O.missed_payments,contact_pref:O.contact_pref,
   property_experience:O.property_experience,bedrooms:O.bedrooms,rental_status:O.rental_status};
@@ -119,7 +119,7 @@ function lenderControl(inputId, otherId){
 }
 
 // render
-$("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}"><h2>${st.t}</h2><p class="sub">${st.s}</p><div class="grid">`+
+$("#steps").innerHTML = STEPS.map((st,i)=>`<section class="step" data-i="${i}">${i?`<button type="button" class="step-back" data-step-back>← Back</button>`:""}<h2>${st.t}</h2><p class="sub">${st.s}</p><div class="grid">`+
  st.f.map(([k,l,o])=>{ const f=F[k]; const cls=((o.full||f.t==="textarea"||f.t==="bool")?"full":"")+(o.test?" test-only hide":""); let inp;
   const why=o.why?`<p class="why">${esc(o.why)}</p>`:"";
   const labelFor=f.t==="date"?`${k}_day`:k;
@@ -252,7 +252,7 @@ function syncBranches(){
   const restrictYes=a.restrictions==="Yes";
   const restrict=$("#restriction_details");
   if(restrict){ restrict.disabled=!restrictYes; restrict.parentElement.classList.toggle("hide", !restrictYes); if(!restrictYes) restrict.value=""; }
-  for(const f of BRANCH_FIELDS){const el=document.getElementById(f.key),visible=branchVisible(f,a); if(!el) continue; el.disabled=!visible; el.parentElement.classList.toggle('hide',!visible);}
+  for(const f of BRANCH_FIELDS){const el=document.getElementById(f.key),visible=branchVisible(f,a); if(!el) continue; el.disabled=!visible; el.parentElement.classList.toggle('hide',!visible); if(!visible && FARM_FOLLOW_UPS.includes(f.key)) el.value="";}
 }
 function applyFieldDefaults(){
   const style=document.getElementById("property_style");
@@ -715,9 +715,20 @@ function mountFrontRunner(){
   document.getElementById("declared")?.addEventListener("change", onDeclaredChange);
   loadStaffProducts();
 }
-function show(i){ step=Math.max(0,Math.min(4,i)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
+function show(i, opts){ step=Math.max(0,Math.min(4,Number.isFinite(i)?i:0)); document.querySelectorAll(".step").forEach(s=>s.classList.toggle("hide",+s.dataset.i!==step));
   document.querySelectorAll("#rail div").forEach((d,j)=>{d.classList.toggle("on",j===step);d.classList.toggle("done",j<step)});
-  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; updateFinancialReview(); syncFrontRunner(); }
+  $("#back").classList.toggle("hide", step===0); $("#next").textContent=step===4?"Submit fact find":"Continue"; syncBranches(); updateFinancialReview(); syncFrontRunner();
+  if(opts&&opts.fromPop) return;
+  const marked=history.state&&Number.isInteger(history.state.ffStep)?history.state.ffStep:null;
+  if(marked===step) return;
+  history[marked==null?"replaceState":"pushState"]({ffStep:step}, "", location.href);
+}
+function goBack(){ clearErr(); if(step<=0) return; if(history.state&&history.state.ffStep===step) history.back(); else show(step-1); }
+window.addEventListener("popstate", (event)=>{
+  const next=event.state&&Number.isInteger(event.state.ffStep)?event.state.ffStep:0;
+  show(next,{fromPop:true});
+  window.scrollTo({top:0,behavior:"smooth"});
+});
 function setStatus(t,c){ const s=$("#status"); s.textContent=t; s.className="status "+(c||""); }
 function clearErr(){ document.querySelectorAll(".err").forEach(e=>e.textContent=""); document.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad")); }
 function showErr(errs){ clearErr(); const entries=Object.entries(errs||{}); const fieldLevel=entries.some(([k])=>/^prop_\d+_/.test(k)); let first=null, firstEl=null; for(const [k,m] of entries){ if(fieldLevel && k==="additional_properties") continue; const e=document.getElementById("e_"+k), el=document.getElementById(k); if(e) e.textContent=m; if(el){el.classList.add("bad"); const day=dobPart(k,"day"); if(day) day.classList.add("bad");} if(first===null && (el||e)){ first=k; firstEl=el||e; } } if(firstEl && typeof firstEl.scrollIntoView==="function") firstEl.scrollIntoView({behavior:"smooth",block:"center"}); return first; }
@@ -755,7 +766,7 @@ async function checkHealth(){
     setMode("local", h.reason||h.db||"not_ready"); return false;
   }catch(e){ setTestMode(testMode); setMode("local","health_unreachable"); return false; }
 }
-function showCode(c){ code=c; $("#codeOut").textContent=c; $("#linkOut").value=location.origin+"/fact-find?resume="+encodeURIComponent(c); $("#resume").classList.add("show"); try{sessionStorage.setItem("posfin_ff_resume", c);}catch(e){} try{var u=new URL(location.href);u.searchParams.delete("resume");history.replaceState(null,"",u.pathname+u.search+u.hash);}catch(e){} }
+function showCode(c){ code=c; $("#codeOut").textContent=c; $("#linkOut").value=location.origin+"/fact-find?resume="+encodeURIComponent(c); $("#resume").classList.add("show"); try{sessionStorage.setItem("posfin_ff_resume", c);}catch(e){} try{var u=new URL(location.href);u.searchParams.delete("resume");history.replaceState({ffStep:step},"",u.pathname+u.search+u.hash);}catch(e){} }
 
 function attribution(){ try{ return JSON.parse(sessionStorage.getItem("posfin_attr_v1")||"{}")||{}; }catch(e){ return {}; } }
 async function api(body){ body={...body,attribution:attribution()}; let r; try{ r=await fetch("/api/factfind",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); }catch(e){ return {status:0,j:{error:"network"}}; } let j={}; try{j=await r.json();}catch(e){} return {status:r.status,j}; }
@@ -856,7 +867,8 @@ $("#next").addEventListener("click",async()=>{
   finally{ nextBusy=false; if($("#next")){ $("#next").disabled=false; if($("#next").textContent==="Saving…") $("#next").textContent=step===4?"Submit fact find":"Continue"; } }
   window.scrollTo({top:0,behavior:"smooth"});
 });
-$("#back").addEventListener("click",()=>{ clearErr(); show(step-1); });
+$("#back").addEventListener("click", goBack);
+$("#steps").addEventListener("click", (event)=>{ if(event.target.closest("[data-step-back]")) goBack(); });
 $("#save").addEventListener("click",()=>save(false));
 $("#resumeBtn").addEventListener("click",()=>resume($("#resumeCode").value));
 $("#linkOut").addEventListener("focus",e=>e.target.select());

@@ -55,11 +55,19 @@ test('property charge, tenure and lease years save on their own keys', () => {
   assert.equal(rejected.clean.property_second_charge_lender, undefined);
   assert.equal(rejected.clean.second_charge_lender, 'HMRC charge');
   assert.equal(rejected.clean.property_first_charge_status, undefined);
+  const untouched = validate({ first_charge_expiry_month: '2020-01' }, false, false);
+  assert.equal(untouched.clean.property_first_charge_status, undefined);
+  assert.equal(untouched.clean.first_charge_expiry_month, undefined);
+  assert.equal(untouched.errors.property_first_charge_status, undefined);
+  const required = validate({}, true, false);
+  assert.equal(required.errors.property_first_charge_status, 'Required');
+  assert.equal(required.errors.first_charge_expiry_month, undefined);
 });
 
 test('the property step renders the new fields and does not reuse the land tenure control', () => {
   const source = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
-  assert.match(source, /\["property_first_charge_status","First charge status"/);
+  assert.match(source, /\["property_first_charge_status","First charge status \*"/);
+  assert.doesNotMatch(source, /property_first_charge_status"\]?\s*=\s*["']Mortgage/);
   assert.doesNotMatch(source, /\["property_second_charge_lender"/);
   assert.match(source, /\["property_tenure","Tenure"/);
   assert.match(source, /\["lease_years_remaining","Years remaining on the lease"/);

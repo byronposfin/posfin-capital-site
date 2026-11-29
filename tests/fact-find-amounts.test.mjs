@@ -70,11 +70,39 @@ test('a saved lead keeps one lender, a real phone, lease flag, home, AST and exp
   const chosen = validate({ asset_type: 'Residential', property_style: 'Terraced', includes_farmland: 'Yes' }, false, false);
   assert.equal(chosen.clean.property_style, 'Terraced');
   assert.equal(chosen.clean.includes_farmland, 'Yes');
+  const farmYes = validate({
+    asset_type: 'Residential', includes_farmland: 'Yes',
+    farm_working: 'Yes', farm_business_on_site: 'No', farm_residential_floor_area: 'Less than 40%',
+    farm_operation: 'Working farm',
+  }, false, false);
+  assert.equal(farmYes.clean.farm_working, 'Yes');
+  assert.equal(farmYes.clean.farm_business_on_site, 'No');
+  assert.equal(farmYes.clean.farm_residential_floor_area, 'Less than 40%');
+  assert.equal(farmYes.clean.farm_operation, undefined);
+  const farmNo = validate({
+    asset_type: 'Residential', includes_farmland: 'No',
+    farm_working: 'Yes', farm_business_on_site: 'Yes', farm_residential_floor_area: '40% or more',
+  }, true, false);
+  assert.equal(farmNo.clean.farm_working, undefined);
+  assert.equal(farmNo.clean.farm_business_on_site, undefined);
+  assert.equal(farmNo.clean.farm_residential_floor_area, undefined);
+  assert.equal(farmNo.errors.farm_working, undefined);
+  const farmMissing = validate({ asset_type: 'Residential', includes_farmland: 'Yes' }, true, false);
+  assert.equal(farmMissing.errors.farm_working, 'Required');
+  assert.equal(farmMissing.errors.farm_business_on_site, 'Required');
+  assert.equal(farmMissing.errors.farm_residential_floor_area, 'Required');
   const commercial = validate({ asset_type: 'Office' }, false, false);
   assert.equal(commercial.clean.property_style, undefined);
   const page = readFileSync(new URL('../fact-find.js', import.meta.url), 'utf8');
   assert.match(page, /property_style"\?"Detached"/);
   assert.match(page, /includes_farmland"\?"No"/);
+  const routing = readFileSync(new URL('../lib/ff-routing.js', import.meta.url), 'utf8');
+  assert.match(routing, /farm_working/);
+  assert.match(routing, /farm_business_on_site/);
+  assert.match(routing, /farm_residential_floor_area/);
+  assert.match(routing, /Is this a working farm\?/);
+  assert.match(routing, /Does any business operate at the property\?/);
+  assert.match(routing, /building's floor area is residential/);
   assert.doesNotMatch(page, /type="month"/);
   assert.match(page, /id="first_charge_expiry_month_month"/);
   assert.match(page, /id="first_charge_expiry_month_year"/);
@@ -87,6 +115,11 @@ test('a saved lead keeps one lender, a real phone, lease flag, home, AST and exp
   assert.equal(sale.clean.exit_sale_address, undefined);
   assert.equal(validate({ exit_plan: 'Sale of the security property (preferred)' }, false, false).clean.exit_sale_address_pending, undefined);
   assert.match(page, /id="exitSaleLater"/);
+  assert.match(page, /data-step-back>← Back/);
+  assert.match(page, /popstate/);
+  assert.match(page, /function goBack/);
+  assert.match(page, /\["charge_position","Charge position \*",\{full:1\}\]/);
+  assert.match(page, /syncBranches\(\); updateFinancialReview\(\)/);
   assert.match(page, /do not need to enter it on this form/);
   assert.doesNotMatch(page, /exit_sale_address"/);
   assert.equal(home.clean.ast_available, 'No');

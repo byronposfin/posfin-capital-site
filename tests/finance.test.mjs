@@ -119,6 +119,9 @@ test('the stays-in-place rate line is one constant and only for an active mortga
   for (const property_first_charge_status of ['Mortgage expiring within 3 months','Mortgage expiring within 6 months']) {
     assert.match(renderScorecard({...stay, property_first_charge_status}), /continue to enjoy its rate/);
   }
+  assert.equal(showMortgageStaysRateLine({}), false);
+  assert.equal(showMortgageStaysRateLine({...stay, property_first_charge_status:''}), false);
+  assert.doesNotMatch(renderScorecard({...base, property_first_charge_status:''}), /continue to enjoy its rate/);
   assert.equal(showMortgageStaysRateLine({...stay, property_first_charge_status:'Mortgage expired'}), false);
   assert.doesNotMatch(renderScorecard({...stay, property_first_charge_status:'Mortgage expired'}), /continue to enjoy its rate/);
   assert.equal(showMortgageStaysRateLine({...stay, first_charge_status:'No mortgage'}), false);

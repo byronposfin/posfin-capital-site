@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {validate,O} from '../lib/ff-schema.js';import {resolveRoute,branchVisible,BRANCH_FIELDS} from '../lib/ff-routing.js';
+import {validate,O} from '../lib/ff-schema.js';import {resolveRoute,branchVisible,BRANCH_FIELDS,routeCard,LIKELY_ROUTE_SECOND,LIKELY_ROUTE_FIRST,LIKELY_ROUTE_UNSET,LIKELY_ROUTE_CONFIRM,LIKELY_ROUTE_NOTE} from '../lib/ff-routing.js';
 test('Residential leads the list; inactive branches never survive save or resume normalization',()=>{
  assert.equal(O.asset_type[0],'Residential');assert.equal(O.asset_type.filter(a=>a==='Residential').length,1);
  const a={asset_type:'Land with Planning',residential_type:'House',site_current_use:'Bare land',funding_build:'Yes',planning_status:'Full',planning_references:'SYNTHETIC-PLAN',consent_implemented:'No',planning_expiry:'2027-12-31'};
@@ -11,5 +11,25 @@ test('Residential leads the list; inactive branches never survive save or resume
 });
 test('Land, habitable dwelling, build funding and general product routes match recovered map',()=>{
  for(const [a,route] of [[{asset_type:'Land with No Planning',site_current_use:'Bare land',funding_build:'No'},'pa_land'],[{asset_type:'Farm',site_current_use:'Habitable dwelling in use',funding_build:'No'},'main_loan'],[{asset_type:'Land with Planning',site_current_use:'Bare land',funding_build:'Yes'},'development_finance'],[{asset_type:'Land with Planning'},'senior_desk'],[{purpose:'Development exit'},'development_exit_finance'],[{purpose:'Auction purchase'},'purchase_refurb'],[{purpose:'Acquisition finance — larger / corporate transaction'},'acquisition_finance'],[{charge_position:'Equitable charge / speed-loan route'},'speed_loan']])assert.equal(resolveRoute(a),route);
- const farm=BRANCH_FIELDS.find(f=>f.key==='farm_operation');assert.equal(branchVisible(farm,{asset_type:'Residential',includes_farmland:'Yes'}),true);
+ const second=routeCard({charge_position:'Second charge — current mortgage stays in place', purpose:'Refinance'});
+ assert.match(second, /Your likely route/);
+ assert.match(second, /Main bridging finance/);
+ assert.match(second, new RegExp(LIKELY_ROUTE_SECOND.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ assert.match(second, new RegExp(LIKELY_ROUTE_CONFIRM.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ assert.match(second, /not an eligibility decision or an offer/);
+ assert.equal(second.includes('data-charge="second"'), true);
+ assert.doesNotMatch(second, /first- or second-charge borrowing/);
+ const first=routeCard({charge_position:'First charge — replacing/clearing the current lender'});
+ assert.match(first, new RegExp(LIKELY_ROUTE_FIRST.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ assert.equal(first.includes('data-charge="first"'), true);
+ assert.doesNotMatch(first, /second charge loan/);
+ const unset=routeCard({charge_position:''});
+ assert.match(unset, new RegExp(LIKELY_ROUTE_UNSET.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ assert.equal(unset.includes('data-charge="unset"'), true);
+ assert.match(routeCard({charge_position:'Not sure — please advise'}), new RegExp(LIKELY_ROUTE_UNSET.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ assert.match(LIKELY_ROUTE_NOTE, /not an eligibility decision or an offer/);
+ const farm=BRANCH_FIELDS.find(f=>f.key==='farm_working');
+ assert.equal(branchVisible(farm,{asset_type:'Residential',includes_farmland:'Yes'}),true);
+ assert.equal(branchVisible(farm,{asset_type:'Residential',includes_farmland:'No'}),false);
+ assert.equal(branchVisible(BRANCH_FIELDS.find(f=>f.key==='farm_operation'),{asset_type:'Residential',includes_farmland:'Yes'}),false);
 });
