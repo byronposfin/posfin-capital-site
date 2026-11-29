@@ -299,6 +299,14 @@ test('the public section is the short declaration, and staff fields stay off it'
   assert.match(intro, /Paid out in three to five days\./);
   assert.match(speed, /fr-modal-teal/);
   assert.match(speed, /How fast can Front Runner complete/);
+  assert.match(speed, /id="frSpeedDays"/);
+  assert.match(speed, /fr-days-num[^>]*>3–5/);
+  assert.match(speed, /working days when everything is clean/);
+  assert.match(speed, /and there are no redemption delays/);
+  assert.doesNotMatch(speed, /Typically three to five working days/);
+  const costNote = "*This can also help you to advance, or help provide cash flow towards genuine processing costs if required, such as valuation, legals, nominal legals upfront, and any lender legal undertaking costs, which is typically a £1,500 deposit required on account.";
+  assert.match(intro, new RegExp(costNote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(frontRunnerDiagramHtml(), new RegExp(costNote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.doesNotMatch(intro + speed, BANNED);
 });
 
