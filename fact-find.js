@@ -85,15 +85,16 @@ let step = 0, code = "", mode = "server", landArchive = null, namedTest = false;
 const assisted = staffFieldsVisible(location.search);
 let staffMemory = {};
 const fmt = v => { const n=money(v); return n===null ? "Not sure" : Number.isFinite(n) ? "£"+n.toLocaleString("en-GB") : String(v??""); };
-function teamFaces(){
+function teamFaces(surface){
+  const disclose = surface === "consent";
   const people=[
-    ["/assets/team/lizzie.webp","Lizzie, Posfin's AI assistant","Lizzie, AI assistant"],
+    ["/assets/team/lizzie.webp", disclose ? "Lizzie, Posfin's AI assistant" : "Lizzie at Posfin Capital", disclose ? "Lizzie, AI assistant" : "Lizzie"],
     ["/assets/team/byron.webp","Byron, senior broker at Posfin Capital","Byron, senior broker"],
     ["/assets/team/chris.webp","Chris, senior broker at Posfin Capital","Chris, senior broker"]
   ];
   return `<div class="team-row">${people.map(([src,alt,cap])=>`<figure><img src="${src}" alt="${esc(alt)}" width="64" height="64" loading="lazy" decoding="async"><figcaption>${esc(cap)}</figcaption></figure>`).join("")}</div>`;
 }
-document.querySelector(".intro")?.insertAdjacentHTML("afterend", teamFaces());
+document.querySelector(".intro")?.insertAdjacentHTML("afterend", teamFaces("intro"));
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 function dobControl(k){
   const days=Array.from({length:31},(_,i)=>{const v=String(i+1).padStart(2,"0");return `<option value="${v}">${i+1}</option>`;}).join("");
