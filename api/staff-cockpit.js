@@ -11,6 +11,7 @@ import {
 } from '../lib/cockpit-store.js';
 import { newLeadsHtml } from '../lib/new-leads-lane.js';
 import { elLorEnabled } from '../lib/el-lor-flag.js';
+import { lenderIntelEnabled } from '../lib/lender-intel-flag.js';
 import { enabledSeatLinks } from '../lib/seat-flag.js';
 import { handleRunSheet } from './staff-run-sheet.js';
 
@@ -271,6 +272,7 @@ export async function handleCockpit(req, res, deps = {}) {
         newLeadsHtml: await newLeadsHtml(mode, env, deps.fetch),
         liveCases: elLorEnabled(env),
         seatLinks: enabledSeatLinks(env),
+        lenderIntel: lenderIntelEnabled(env),
       };
       const html = query.view === 'lizzy' ? renderLizzy(model) : renderBoard(model);
       return sendHtml(res, 200, html);
@@ -287,6 +289,7 @@ export async function handleCockpit(req, res, deps = {}) {
       newLeadsHtml: await newLeadsHtml('preview', env, deps.fetch),
       liveCases: elLorEnabled(env),
       seatLinks: enabledSeatLinks(env),
+      lenderIntel: lenderIntelEnabled(env),
     };
     const html = query.view === 'lizzy' ? renderLizzy(model) : renderBoard(model);
     return sendHtml(res, 200, html);

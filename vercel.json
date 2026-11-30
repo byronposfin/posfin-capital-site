@@ -192,6 +192,8 @@
     { "source": "/staff/cockpit/pipeline/eligibility/:caseRef", "destination": "/api/staff-pipeline?race=:caseRef&tab=eligibility" },
     { "source": "/staff/cockpit/pipeline/demo", "destination": "/api/staff-pipeline?demo=1" },
     { "source": "/staff/cockpit/pipeline", "destination": "/api/staff-pipeline" },
+    { "source": "/staff/cockpit/lender-intel/placed/:id", "destination": "/api/lender-intel?placed=:id" },
+    { "source": "/staff/cockpit/lender-intel", "destination": "/api/lender-intel" },
     { "source": "/staff/cockpit/spine/:caseRef", "destination": "/api/staff-cockpit?spine=:caseRef" },
     { "source": "/staff/cockpit/seat/:seat", "destination": "/api/staff-seat?seat=:seat" },
     { "source": "/staff/cockpit", "destination": "/api/staff-cockpit" },
