@@ -1264,6 +1264,39 @@ $("#back").addEventListener("click", goBack);
 $("#steps").addEventListener("click", (event)=>{ if(event.target.closest("[data-step-back]")) goBack(); });
 $("#save").addEventListener("click",()=>save(false));
 $("#resumeBtn").addEventListener("click",()=>resume($("#resumeCode").value));
+$("#forgotCode").addEventListener("click",()=>{
+  const panel=$("#forgotPanel"), open=panel.hasAttribute("hidden");
+  panel.toggleAttribute("hidden", !open);
+  $("#forgotCode").setAttribute("aria-expanded", open?"true":"false");
+  $("#resbox").open=true;
+  if(open) $("#forgotPhone").focus();
+});
+$("#forgotSend").addEventListener("click", sendForgotten);
+async function sendForgotten(){
+  const phone=$("#forgotPhone").value.trim(), email=$("#forgotEmail").value.trim(), st=$("#forgotStatus");
+  if(!phone&&!email){ st.textContent="Enter the mobile number or email address you used on the fact-find."; st.className="status bad"; return; }
+  $("#forgotSend").disabled=true; st.textContent="Sending…"; st.className="status";
+  try{
+    const {j}=await api({action:"recover", phone, email});
+    st.textContent=(j&&typeof j.message==="string"&&j.message)||"If we have a fact-find under those details, we've sent you a link.";
+    st.className=j&&j.ok?"status ok":"status bad";
+  }catch(e){
+    st.textContent="We could not send that just now. Please try again, or call us.";
+    st.className="status bad";
+  }finally{ if($("#forgotSend")) $("#forgotSend").disabled=false; }
+}
+async function openForgotten(token){
+  const rs=$("#resumeStatus");
+  $("#resbox").open=true; rs.textContent="Opening your saved draft…"; rs.className="status";
+  try{
+    const {j}=await api({action:"open_recover", token});
+    if(!j||!j.ok||!j.code){ rs.textContent=(j&&j.message)||"This link has expired or already been used. Use Forgotten my code to request a new one."; rs.className="status bad"; return; }
+    fill(j.answers||{}); showCode(j.code);
+    if(isLand(j.answers||{})) startLand(j.answers); else show((j.step||1)-1);
+    rs.textContent="Draft "+(j.reference||"")+" opened."; rs.className="status ok";
+    $("#resbox").open=false; setStatus("Welcome back. Your saved answers are filled in.","ok");
+  }catch(e){ rs.textContent="We could not open that link just now. Please try again."; rs.className="status bad"; }
+}
 $("#linkOut").addEventListener("focus",e=>e.target.select());
 
 // init
@@ -1279,8 +1312,13 @@ const p=S.normalisePurpose(q.get("purpose") ?? q.get("loanPurpose") ?? q.get("lo
 const pt=q.get("asset"); if(pt && O.asset_type.includes(pt)) document.getElementById("asset_type").value=pt;
 applyFieldDefaults();
 syncBranches();
-if(!resumeToken&&(isLand({asset_type:pt})||q.get("lane")==="land"))startLand({...collect(),asset_type:pt||"Land"});
-if(resumeToken){ $("#resbox").open=true; $("#resumeCode").value=resumeToken; resume(resumeToken); }
+let storedRecover="";
+try{ storedRecover=sessionStorage.getItem("posfin_ff_recover")||""; }catch(e){}
+const recoverToken=window.__posfinRecoverToken||storedRecover;
+if(recoverToken){ try{ sessionStorage.removeItem("posfin_ff_recover"); }catch(e){} }
+if(!resumeToken&&!recoverToken&&(isLand({asset_type:pt})||q.get("lane")==="land"))startLand({...collect(),asset_type:pt||"Land"});
+if(recoverToken) await openForgotten(recoverToken);
+else if(resumeToken){ $("#resbox").open=true; $("#resumeCode").value=resumeToken; resume(resumeToken); }
 $("#retryBtn").addEventListener("click",async()=>{ setStatus("Checking…"); const ok=await checkHealth(); setStatus(ok?"Connected. You can save and submit as normal.":"Still unavailable. Please call us or book a 15-minute call.", ok?"ok":"bad"); });
 
 /* Clear a field's error as soon as the user edits it */

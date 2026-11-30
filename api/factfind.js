@@ -10,6 +10,9 @@ import {isLand,belowMinimum} from '../lib/ff-land.js';
 //                    "pipeline"          -> ff_web_* RPCs (old proposal sql/pipeline_web_factfind_PROPOSED.sql, superseded, NOT applied)
 //   FF_SUPABASE_URL  https://<project-ref>.supabase.co
 //   FF_SUPABASE_KEY  publishable (anon) key. The RPCs are SECURITY DEFINER and executable by anon only; no service-role key needed.
+//   Resume recovery (actions recover and open_recover) uses FF_ALERT_SERVICE_KEY, or SUPABASE_SERVICE_ROLE_KEY,
+//   plus the email sender already used for leads and, for SMS, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and optional TWILIO_FROM_NUMBER.
+//   The recovery request never returns a resume code. The one-tap link exchanges a single-use token for one.
 //   FF_HASH_SALT     random string used to hash client IPs for rate limiting
 //   FF_ALLOW_TEST_IN_PRODUCTION  optional "true"; without it the preview/test backend refuses to run on a production deployment
 //   FF_TEST_RUN      optional "true" (leads backend only): rows get reference TEST-WEB-xxxxxx and is_test=true.
@@ -32,6 +35,7 @@ import { looksLikeTestLead, markedTestJourney, referencePrefix, responseTestMode
 import { buildBrokaSpine } from "../lib/broka-spine.js";
 import { safeMetaLeadFromRequest } from "../lib/meta-capi.js";
 import { propertyExtras, schedulePropertyEnrichment } from "../lib/property-enrichment-schedule.js";
+import { handleFactfindRecovery } from "../lib/factfind-recover.js";
 
 export const maxDuration = 60;
 
@@ -211,6 +215,12 @@ export default async function handler(req, res) {
     const body = await readBody(req);
     const action = String(body.action || "");
     if (action === "quote") return send(res, 200, quotePayload(body && body.answers));
+    if (action === "recover" || action === "open_recover") {
+      return handleFactfindRecovery({
+        req, res, send, cfg, env: process.env, body, action,
+        rateHit: (bucket, limit, windowSecs) => rpc(cfg, "rate_hit", { p_bucket: bucket, p_limit: limit, p_window_secs: windowSecs }),
+      });
+    }
     if (!cfg.ok) {
       // Loud server-side signal (names only, never values) so a misconfiguration cannot fail silently.
       console.error("factfind_not_configured", JSON.stringify({ reason: cfg.reason, missing: cfg.missing, backend: cfg.backendName }));
