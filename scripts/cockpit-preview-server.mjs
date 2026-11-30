@@ -9,12 +9,14 @@ import brokaDesk from '../api/broka-desk.js';
 import brokaJobs from '../api/broka/jobs.js';
 import elLorDesk from '../api/el-lor-desk.js';
 import seatDesk from '../api/staff-seat.js';
+import lenderIntel from '../api/lender-intel.js';
 
 process.env.COCKPIT_SOURCE = 'preview';
 process.env.COCKPIT_AUTH = 'preview';
 process.env.COCKPIT_PREVIEW_PASSWORD = process.env.COCKPIT_PREVIEW_PASSWORD || 'preview-desk';
 process.env.COCKPIT_STORE_PATH = process.env.COCKPIT_STORE_PATH || '/tmp/posfin-cockpit-preview.json';
 process.env.SEAT_VIEW_SOURCE = 'fixtures';
+process.env.FEATURE_LENDER_INTEL = process.env.FEATURE_LENDER_INTEL || 'on';
 
 function formFields(raw) {
   const params = new URLSearchParams(raw);
@@ -43,10 +45,12 @@ const server = http.createServer(async (req, res) => {
   const elPath = url.pathname.match(/^\/staff\/cockpit\/el\/([^/]+)$/);
   const seatPath = url.pathname.match(/^\/staff\/cockpit\/seat\/([^/]+)$/);
   const livePath = url.pathname === '/staff/cockpit/live';
+  const intelPlaced = url.pathname.match(/^\/staff\/cockpit\/lender-intel\/placed\/([^/]+)$/);
+  const intelPath = url.pathname === '/staff/cockpit/lender-intel';
   const pipelinePath = url.pathname === '/staff/cockpit/pipeline' || url.pathname === '/staff/cockpit/pipeline/demo';
   const pipelineRace = url.pathname.match(/^\/staff\/cockpit\/pipeline\/(?:race|eligibility)\/([^/]+)$/);
   const brokaJob = url.pathname === '/api/broka/jobs' || url.pathname === '/staff/cockpit/broka-jobs';
-  if (url.pathname !== '/staff/cockpit' && !spinePath && !pipelinePath && !pipelineRace && !brokaPath && !brokaJob && !livePath && !elPath && !seatPath) {
+  if (url.pathname !== '/staff/cockpit' && !spinePath && !pipelinePath && !pipelineRace && !brokaPath && !brokaJob && !livePath && !elPath && !seatPath && !intelPath && !intelPlaced) {
     res.statusCode = 404;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end('This preview server only serves /staff/cockpit.');
@@ -63,6 +67,7 @@ const server = http.createServer(async (req, res) => {
   if (brokaPath) req.query.case = decodeURIComponent(brokaPath[1]);
   if (elPath) req.query.case = decodeURIComponent(elPath[1]);
   if (seatPath) req.query.seat = decodeURIComponent(seatPath[1]);
+  if (intelPlaced) req.query.placed = decodeURIComponent(intelPlaced[1]);
   if (pipelineRace) {
     req.query.race = decodeURIComponent(pipelineRace[1]);
     if (url.pathname.includes('/eligibility/')) req.query.tab = req.query.tab || 'eligibility';
@@ -71,6 +76,7 @@ const server = http.createServer(async (req, res) => {
   req.url = url.pathname + url.search;
   try {
     if (brokaJob) await brokaJobs(req, res);
+    else if (intelPath || intelPlaced) await lenderIntel(req, res);
     else if (seatPath) await seatDesk(req, res);
     else if (livePath || elPath) await elLorDesk(req, res);
     else if (pipelinePath || pipelineRace) await pipeline(req, res);
