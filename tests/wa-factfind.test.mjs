@@ -210,6 +210,7 @@ test('the demo page is the short walkthrough, not an application', () => {
   assert.match(html, /Still open/);
   assert.match(html, /not an application/i);
   assert.match(html, /✓ Filled in/);
+  assert.match(html, /Example only, not a real client/);
   assert.doesNotMatch(html, /\bfee\b/i);
   assert.doesNotMatch(html, /Alex|example\.com|SW1A|£/);
 });
