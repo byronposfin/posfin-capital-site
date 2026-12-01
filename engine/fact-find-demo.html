@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fact find — a short look</title>
+<meta name="description" content="A short look at the Posfin Capital fact find. Not an application.">
+<style>
+  :root { --navy:#1c184f; --teal:#00b5b0; --ink:#1c184f; --line:#e5e1d6; --cream:#faf8f3; --gold:#d59b27; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--cream); color: var(--ink); font: 16px/1.5 Georgia, "Times New Roman", serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 20px 48px; }
+  header { display: flex; justify-content: space-between; gap: 16px; align-items: end; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 8px 0; }
+  .firm { font-size: 14px; letter-spacing: .02em; }
+  .grid { display: grid; grid-template-columns: 1.3fr .8fr; gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--teal); padding: 18px; }
+  .warn { background: #fff3d9; border-left: 4px solid var(--gold); padding: 12px 14px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #eee; padding: 9px 0; }
+  .row b { text-align: right; }
+  .fill { color: #008f8a; }
+  .empty { color: #8a8498; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 8px 0; border-bottom: 1px solid #eee; }
+  li.done { color: #008f8a; text-decoration: line-through; }
+  button { background: #008f8a; color: #fff; border: 0; padding: 12px 16px; font: 16px Georgia, serif; cursor: pointer; }
+  footer { font-size: 13px; color: #626071; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 28px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="firm">Posfin Capital Limited, FCA FRN 913022</div>
+      <h1>A short look at the fact find</h1>
+    </div>
+    <button type="button" id="replay">Play again</button>
+  </header>
+  <p>This shows what is being filled in, and what is still open. It is a fact find, not an application and not an offer of finance.</p>
+  <p class="warn">YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT.</p>
+  <div class="grid">
+    <article class="card" aria-live="polite">
+      <h2>Being filled in</h2>
+      <div id="rows"></div>
+    </article>
+    <article class="card">
+      <h2>Still open</h2>
+      <ul id="open"></ul>
+    </article>
+  </div>
+  <footer>
+    <p>Posfin Capital Limited is an authorised credit broker and not a lender.</p>
+    <p>Posfin Capital Limited, FCA FRN 913022</p>
+    <p>YOUR HOME MAY BE REPOSSESSED IF YOU DO NOT KEEP UP REPAYMENTS ON A MORTGAGE OR ANY OTHER DEBT SECURED ON IT.</p>
+  </footer>
+</main>
+<script>
+(function () {
+  var fields = [
+    ["Name", "Alex Morgan"],
+    ["Mobile", "07…"],
+    ["Email", "alex@example.com"],
+    ["Postcode", "SW1A 1AA"],
+    ["Property value", "£350,000"],
+    ["Amount needed", "£80,000"],
+    ["Purpose", "Refinance"],
+    ["When", "As soon as possible"]
+  ];
+  var stays = ["Date of birth", "Exit plan", "Credit", "Passport photo"];
+  var rows = document.getElementById("rows");
+  var open = document.getElementById("open");
+  var step = 0;
+  var timer;
+
+  function draw() {
+    rows.innerHTML = fields.map(function (field, index) {
+      var value = index < step ? field[1] : "—";
+      var cls = index < step ? "fill" : "empty";
+      return '<div class="row"><span>' + field[0] + '</span><b class="' + cls + '">' + value + "</b></div>";
+    }).join("");
+    var pending = fields.slice(step).map(function (field) { return field[0]; }).concat(stays);
+    open.innerHTML = pending.map(function (item) {
+      return "<li>" + item + "</li>";
+    }).join("") + fields.slice(0, step).map(function (field) {
+      return '<li class="done">' + field[0] + "</li>";
+    }).join("");
+  }
+
+  function play() {
+    clearInterval(timer);
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    step = reduce ? fields.length : 0;
+    draw();
+    if (reduce) return;
+    timer = setInterval(function () {
+      step += 1;
+      if (step > fields.length) step = fields.length;
+      draw();
+      if (step === fields.length) clearInterval(timer);
+    }, 1400);
+  }
+
+  document.getElementById("replay").addEventListener("click", play);
+  play();
+})();
+</script>
+</body>
+</html>

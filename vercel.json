@@ -134,6 +134,21 @@
       ]
     },
     {
+      "source": "/fact-find-demo",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/f/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    },
+    {
       "source": "/case/(.*)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
@@ -205,6 +220,9 @@
     { "source": "/staff/cases/:caseId/export", "destination": "/api/case-export?caseId=:caseId" },
     { "source": "/staff/cases/:caseId", "destination": "/api/case-staff?caseId=:caseId" },
     { "source": "/staff/cases", "destination": "/api/case-staff" },
+    { "source": "/fact-find-demo", "destination": "/engine/fact-find-demo.html" },
+    { "source": "/f/:slug/:token", "destination": "/api/wa-factfind-link?slug=:slug&token=:token" },
+    { "source": "/staff/wa-factfind", "destination": "/api/wa-factfind-assist" },
     { "source": "/apply", "destination": "/fact-find" },
     {
       "source": "/apply/bh",
