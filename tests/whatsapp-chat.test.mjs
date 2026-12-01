@@ -63,6 +63,8 @@ describe('WhatsApp chat', () => {
   test('the button is absent on fact-find, staff and the other brand, and tracks Contact when consent allows', () => {
     assert.equal(runChat({ path: '/staff/cockpit' }).mounted, false);
     assert.equal(runChat({ path: '/fact-find' }).mounted, false);
+    assert.equal(runChat({ path: '/fact-find-demo' }).mounted, false);
+    assert.equal(runChat({ path: '/f/alex/token' }).mounted, false);
     assert.equal(runChat({ path: '/fr/fact-find' }).mounted, false);
     assert.equal(runChat({ path: '/api/lead' }).mounted, false);
     assert.equal(runChat({ path: '/kpc' }).mounted, false);

@@ -25,7 +25,8 @@
     try { page = document.documentElement.getAttribute("data-posfin-page") || ""; } catch (e) { page = ""; }
     if (page === "fact-find") return true;
     var path = normalPath();
-    if (/\/fact-find$/i.test(path)) return true;
+    if (/\/fact-find(?:-demo)?$/i.test(path)) return true;
+    if (/^\/f\//i.test(path)) return true;
     return /^\/(staff|api|admin|engine|case|works|al|remortgage|lender|kpc|smartlink|wirral-waters-response)(\/|$)/i.test(path);
   }
 
