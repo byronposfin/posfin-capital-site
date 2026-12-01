@@ -57,16 +57,7 @@
 </main>
 <script>
 (function () {
-  var fields = [
-    ["Name", "Alex Morgan"],
-    ["Mobile", "07…"],
-    ["Email", "alex@example.com"],
-    ["Postcode", "SW1A 1AA"],
-    ["Property value", "£350,000"],
-    ["Amount needed", "£80,000"],
-    ["Purpose", "Refinance"],
-    ["When", "As soon as possible"]
-  ];
+  var fields = ["Name", "Mobile", "Email", "Postcode", "Property value", "Amount needed", "Purpose", "When"];
   var stays = ["Date of birth", "Exit plan", "Credit", "Passport photo"];
   var rows = document.getElementById("rows");
   var open = document.getElementById("open");
@@ -74,16 +65,16 @@
   var timer;
 
   function draw() {
-    rows.innerHTML = fields.map(function (field, index) {
-      var value = index < step ? field[1] : "—";
+    rows.innerHTML = fields.map(function (label, index) {
+      var value = index < step ? "✓ Filled in" : "—";
       var cls = index < step ? "fill" : "empty";
-      return '<div class="row"><span>' + field[0] + '</span><b class="' + cls + '">' + value + "</b></div>";
+      return '<div class="row"><span>' + label + '</span><b class="' + cls + '">' + value + "</b></div>";
     }).join("");
-    var pending = fields.slice(step).map(function (field) { return field[0]; }).concat(stays);
+    var pending = fields.slice(step).concat(stays);
     open.innerHTML = pending.map(function (item) {
       return "<li>" + item + "</li>";
-    }).join("") + fields.slice(0, step).map(function (field) {
-      return '<li class="done">' + field[0] + "</li>";
+    }).join("") + fields.slice(0, step).map(function (label) {
+      return '<li class="done">' + label + "</li>";
     }).join("");
   }
 
