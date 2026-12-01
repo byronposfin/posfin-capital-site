@@ -203,6 +203,7 @@
     { "source": "/staff/cockpit/broka/scorecard", "destination": "/api/broka-desk?view=scorecard" },
     { "source": "/staff/cockpit/broka-jobs", "destination": "/api/broka/jobs" },
     { "source": "/staff/cockpit/broka/:caseRef", "destination": "/api/broka-desk?case=:caseRef" },
+    { "source": "/staff/cockpit/pipeline/fact-find", "destination": "/api/staff-pipeline" },
     { "source": "/staff/cockpit/pipeline/race/:caseRef", "destination": "/api/staff-pipeline?race=:caseRef" },
     { "source": "/staff/cockpit/pipeline/eligibility/:caseRef", "destination": "/api/staff-pipeline?race=:caseRef&tab=eligibility" },
     { "source": "/staff/cockpit/pipeline/demo", "destination": "/api/staff-pipeline?demo=1" },

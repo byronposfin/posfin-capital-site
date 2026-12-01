@@ -155,7 +155,40 @@ test('the desk serves live Supabase rows and a separate synthetic demo', async (
   const previousFetch = globalThis.fetch;
   const previousBag = globalThis.__posfinPipelineActions;
   const calls = [];
+  const placements = [];
+  let leadRows = [liveRow()];
   globalThis.__posfinPipelineActions = { lors: [], els: [], queue: [], moves: [] };
+  const boardFetch = async (url, options = {}) => {
+    const target = String(url);
+    calls.push({ url: target, method: options.method || 'GET', headers: options.headers || {}, body: options.body || '' });
+    const json = (body) => ({ ok: true, status: 200, json: async () => body });
+    if (target.includes('/rpc/record_board_move')) {
+      const body = JSON.parse(options.body || '{}');
+      placements.push({
+        card_key: body.p_card_key,
+        stage: body.p_to,
+        manual: true,
+        owner: body.p_owner,
+        updated_by: body.p_actor,
+        updated_at: '2026-12-01T00:00:00Z',
+      });
+      return json({ ok: true, applied: true, stage: body.p_to });
+    }
+    if (target.includes('board_placements')) return json(placements);
+    if (target.includes('stage_history')) {
+      return json(placements.map((row) => ({
+        card_key: row.card_key,
+        from_stage: 'contacting',
+        to_stage: row.stage,
+        moved_by: row.updated_by,
+        source: 'manual',
+        note: 'Moved on the deal flow board',
+      })));
+    }
+    if (target.includes('case_register') || target.includes('lead_case_links')) return json([]);
+    if (target.includes('/rest/v1/leads')) return json(leadRows);
+    return json([]);
+  };
   process.env.COCKPIT_SOURCE = 'preview';
   process.env.COCKPIT_AUTH = 'preview';
   process.env.COCKPIT_PREVIEW_PASSWORD = 'preview-desk';
@@ -165,14 +198,7 @@ test('the desk serves live Supabase rows and a separate synthetic demo', async (
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test';
   process.env.FF_SUPABASE_KEY = 'anon-key-test';
   delete process.env.FF_SUPABASE_URL;
-  globalThis.fetch = async (url, options = {}) => {
-    calls.push({ url: String(url), method: options.method || 'GET', headers: options.headers || {}, body: options.body || '' });
-    return {
-      ok: true,
-      status: 200,
-      json: async () => [liveRow()],
-    };
-  };
+  globalThis.fetch = boardFetch;
   const token = mintPreviewSession(process.env);
   const cookie = `pf_staff=${encodeURIComponent(token)}`;
   try {
@@ -192,7 +218,7 @@ test('the desk serves live Supabase rows and a separate synthetic demo', async (
     for (const name of PLACEHOLDERS) assert.equal(live.body.includes(name), false, name);
     assert.equal(live.body.includes('anon-key-test'), false);
     assert.equal(live.body.includes('service-role-test'), false);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 5);
     assert.equal(calls[0].method, 'GET');
     assert.match(calls[0].url, /\/rest\/v1\/leads\?/);
     assert.equal(calls[0].headers.apikey, 'service-role-test');
@@ -239,12 +265,13 @@ test('the desk serves live Supabase rows and a separate synthetic demo', async (
     }, moved);
     assert.equal(moved.status, 200);
     assert.match(moved.body, /Real Borrower Live moved from contacting to fact_find/);
-    assert.match(moved.body, /Kept on this desk only/);
+    assert.match(moved.body, /Saved\. Who, when, from and to are on the stage history/);
+    assert.equal(calls.some((call) => call.method === 'POST' && call.url.includes('/rpc/record_board_move')), true);
     assert.equal(moved.body.includes('on this preview'), false);
     assert.equal(moved.body.includes('Example Pipeline One'), false);
     const factFind = moved.body.split('data-stage="fact_find"')[1].split('data-stage=')[0];
     assert.match(factFind, /Real Borrower Live/);
-    assert.equal(calls.every((call) => call.method === 'GET' && call.body === ''), true);
+    assert.match(moved.body, /draggable="true"/);
 
     const demoMoved = response();
     const callsAtDemoMove = calls.length;
@@ -262,17 +289,11 @@ test('the desk serves live Supabase rows and a separate synthetic demo', async (
     const contacting = demoMoved.body.split('data-stage="contacting"')[1].split('data-stage=')[0];
     assert.match(contacting, /Example Pipeline One/);
 
-    globalThis.fetch = async (url, options = {}) => {
-      calls.push({ url: String(url), method: options.method || 'GET', headers: options.headers || {}, body: options.body || '' });
-      return {
-        ok: true,
-        status: 200,
-        json: async () => [
-          liveRow(),
-          { ...liveRow(), id: 'real-2', full_name: 'Second Borrower Live', email: 'second.borrower@example.invalid' },
-        ],
-      };
-    };
+    leadRows = [
+      liveRow(),
+      { ...liveRow(), id: 'real-2', full_name: 'Second Borrower Live', email: 'second.borrower@example.invalid' },
+    ];
+    globalThis.fetch = boardFetch;
     const drafted = response();
     await handler({
       method: 'POST',
