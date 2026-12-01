@@ -18,6 +18,7 @@ import {
 } from '../lib/command-dashboard.js';
 import { meetingById, meetingsPayload, normaliseProgress, presentMeeting } from '../lib/meetings.js';
 import { adminMaySeeGrokUsage, loadGrokUsage } from '../lib/grok-usage.js';
+import { xaiApiKey } from '../lib/xai-key.js';
 import { loadSeatUsage } from '../lib/seat-usage.js';
 import { renderCommandLogin, renderCommandMessage, renderCommandPage } from '../lib/command-page.js';
 import { audienceOf, loadRaceBundle, normaliseCaseRef, renderRaceCardDocument, renderRaceCardFragment, tabOf } from '../lib/race-card.js';
@@ -271,7 +272,7 @@ export async function handleCommandDashboard(req, res, deps = {}) {
       return sendJson(res, 201, { ok: true, message });
     }
     if (action === 'ask') {
-      if (!String(env.XAI_API_KEY || '').trim()) {
+      if (!xaiApiKey(env)) {
         return sendJson(res, 503, { error: 'Ask Lizzy is awaiting server AI key configuration.' });
       }
       const question = String(body.question || body.message || '').trim();

@@ -39,7 +39,8 @@ test('intake selection keeps 60 days, older active leads, and drops tests and ar
   assert.equal(leadSelected(rows[3], NOW, 60), true);
   const cards = selectLeads(rows, NOW, 60);
   const ids = cards.map((card) => card.id).sort();
-  assert.deepEqual(ids, ['lead:archived-live', 'lead:old-contacted', 'lead:old-declined', 'lead:recent']);
+  assert.deepEqual(ids, ['lead:archived-live', 'lead:old-contacted', 'lead:old-declined', 'lead:recent', 'lead:test', 'lead:webtest']);
+  assert.equal(cards.find((card) => card.id === 'lead:webtest').flags.includes('Test lead'), true);
   assert.equal(cards.find((card) => card.id === 'lead:old-declined').stage, 'parked');
   assert.equal(cards.find((card) => card.id === 'lead:old-contacted').stage, 'contacting');
   assert.equal(cards.find((card) => card.id === 'lead:recent').stage, 'raw_lead');
@@ -257,9 +258,10 @@ test('lead summary counts skips and contact dedupe without writing', () => {
   ];
   const summary = summariseLeads(rows, now, 60, new Set(['roy']));
   assert.equal(summary.fetched, 5);
-  assert.equal(summary.skipped.test_source, 1);
+  assert.equal(summary.skipped.test_source, 0);
+  assert.equal(summary.flaggedTest, 1);
   assert.equal(summary.skipped.outside_window_still_new, 1);
   assert.equal(summary.dedupedByContact, 1);
   assert.equal(summary.nameClash, 1);
-  assert.equal(summary.cardsAdded, 1);
+  assert.equal(summary.cardsAdded, 2);
 });

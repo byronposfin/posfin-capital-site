@@ -1,8 +1,10 @@
 import { readCookie, readFields, redirect, sendHtml, sendJson, setPrivate, writeStaffCookie } from '../lib/case-http.js';
 import { establishSession, sessionAllows } from '../lib/cockpit-store.js';
 import { caseIsByronOnly, resolveCommandActor } from '../lib/command-dashboard.js';
-import { applyDeskMoves, filterOwner, groupColumns, loadCrmBoard, selectLeads, summariseLeads, windowDays } from '../lib/pipeline.js';
-import { renderConfirm, renderPipeline, renderPipelineLogin } from '../lib/pipeline-html.js';
+import { applyDeskMoves, filterOwner, groupColumns, loadCrmBoard, summariseLeads, windowDays } from '../lib/pipeline.js';
+import { canonicalStage, composeLiveBoard, factFindView, stageKnown } from '../lib/pipeline-board.js';
+import { renderConfirm, renderFactFind, renderPipeline, renderPipelineLogin } from '../lib/pipeline-html.js';
+import { caseRefOf, fetchFactFindRecord, fetchLeadLinks, fetchPlacements, fetchRegisterCases, fetchStageHistory, leadUuid, saveBoardMove } from '../lib/pipeline-store.js';
 import { BROKA, confirmCopy, feeDraft, lenderChoices, nextLor, queueExternal, scrub } from '../lib/pipeline-actions.js';
 import { audienceOf, loadRaceBundle, normaliseCaseRef, renderRaceCardDocument, tabOf } from '../lib/race-card.js';
 
@@ -68,9 +70,19 @@ export function boardFrom(leads, now, days, owner = 'all', options = {}) {
     return board;
   }
   const rows = Array.isArray(leads) ? leads : [];
-  const leadsOnly = applyDeskMoves(selectLeads(rows, now, days), state.moves);
-  const board = stamp(groupColumns(filterOwner(leadsOnly, owner)));
+  const live = composeLiveBoard({
+    leads: rows,
+    cases: options.cases || [],
+    placements: options.placements || [],
+    history: options.history || [],
+    links: options.links || [],
+    now,
+    days,
+  });
+  const board = stamp(groupColumns(filterOwner(live, owner)));
   board.intake = summariseLeads(rows, now, days, new Set());
+  board.registerCases = Array.isArray(options.cases) ? options.cases.length : 0;
+  board.schemaReady = options.schemaReady !== false;
   board.demo = false;
   return board;
 }
@@ -132,10 +144,29 @@ async function readBoard(env, owner, demo, fetcher = fetch) {
   }
   const cfg = pipelineConfig(env);
   const loaded = await fetchLeads(cfg, fetcher, now);
+  let cases = [];
+  let placements = [];
+  let history = [];
+  let links = [];
+  let schemaReady = true;
+  if (!loaded.blocked) {
+    const [caseRes, placeRes, historyRes, linkRes] = await Promise.all([
+      fetchRegisterCases(cfg, fetcher),
+      fetchPlacements(cfg, fetcher),
+      fetchStageHistory(cfg, fetcher),
+      fetchLeadLinks(cfg, fetcher),
+    ]);
+    cases = caseRes.rows || [];
+    placements = (placeRes.rows || []).filter((row) => row && row.card_key);
+    history = (historyRes.rows || []).filter((row) => row && row.card_key);
+    links = (linkRes.rows || []).filter((row) => row && row.lead_id && row.case_ref);
+    schemaReady = placeRes.schemaReady !== false;
+  }
   return {
-    board: boardFrom(loaded.rows, now, cfg.days, owner, { demo: false }),
+    board: boardFrom(loaded.rows, now, cfg.days, owner, { demo: false, cases, placements, history, links, schemaReady }),
     loaded,
     cfg,
+    schemaReady,
   };
 }
 
@@ -144,8 +175,8 @@ function boardCounts(board, loaded, demo) {
   const columns = lanes.map(([title, cards]) => ({
     title,
     total: cards.length,
-    supabase: cards.filter((card) => card.source === 'supabase-leads').length,
-    fixture: cards.filter((card) => card.source !== 'supabase-leads').length,
+    supabase: cards.filter((card) => card.source === 'supabase-leads' || card.source === 'case-register').length,
+    fixture: cards.filter((card) => card.source !== 'supabase-leads' && card.source !== 'case-register').length,
   }));
   const supabaseCards = columns.reduce((sum, column) => sum + column.supabase, 0);
   const fixtureCards = columns.reduce((sum, column) => sum + column.fixture, 0);
@@ -156,6 +187,8 @@ function boardCounts(board, loaded, demo) {
     columns,
     leads: demo ? emptyIntake() : (board.intake || null),
     blocked: demo ? '' : (loaded.blocked || ''),
+    registerCases: demo ? 0 : (board.registerCases || 0),
+    schemaReady: demo ? true : board.schemaReady !== false,
   };
 }
 
@@ -163,39 +196,60 @@ function pageBanner(loaded, counts, days, demo) {
   if (demo) return `Demo mode. ${counts.fixtureCards} synthetic placeholder cards. Live client rows are not loaded.`;
   if (loaded.blocked) return `Live Supabase leads were not read (${loaded.blocked}). Synthetic placeholder cards are not shown. Nothing was written.`;
   const fetched = counts.leads && counts.leads.fetched != null ? counts.leads.fetched : 0;
-  return `${counts.supabaseCards} live Supabase cards from ${fetched} rows read. Last ${days} days, plus older leads that are not still new. No rows were updated or deleted.`;
+  const register = counts.registerCases ? ` ${counts.registerCases} register rows read.` : '';
+  const pending = counts.schemaReady === false ? ' Board history tables are not on the database yet, so a move cannot be saved until the migration is applied.' : '';
+  return `${counts.supabaseCards} live Supabase cards from ${fetched} rows read.${register} Last ${days} days, plus older leads that are not still new. No rows were updated or deleted.${pending}`;
 }
 
 function viewOptions(board, loaded, cfg, owner, demo, banner) {
   return { owner, demo, banner, counts: boardCounts(board, loaded, demo), days: cfg.days };
 }
 
+function flatCards(board) {
+  return board.columns.flatMap((column) => column.cards).concat(board.parked, board.completed);
+}
+
 async function handleAction(fields, res, env, owner, demo) {
-  const stages = new Set(['raw', 'opener', 'new', 'contacting', 'fact_find', 'lor_requested', 'el_issued', 'el_sent', 'el_signed', 'parked', 'completed']);
   const current = await readBoard(env, owner, demo);
-  const flat = current.board.columns.flatMap((column) => column.cards).concat(current.board.parked, current.board.completed);
+  const flat = flatCards(current.board);
   const card = flat.find((item) => item.caseRef === fields.case || item.id === fields.case);
   if (fields.action === 'move' || fields.action === 'route-chris') {
     if (!card) return sendHtml(res, 404, renderPipeline(current.board, viewOptions(current.board, current.loaded, current.cfg, owner, demo, 'That card is not on this board. Nothing was written.')));
     const now = new Date().toISOString();
     const movedBy = ['Byron', 'Chris', 'Aadi', 'Lizzy'].includes(fields.moved_by) ? fields.moved_by : 'Byron';
-    const to = fields.action === 'route-chris' ? card.stage : fields.to;
-    if (!stages.has(to)) return sendHtml(res, 400, renderPipeline(current.board, viewOptions(current.board, current.loaded, current.cfg, owner, demo, 'That stage is not on the board. Nothing was written.')));
-    bag().moves.push({
-      caseRef: card.caseRef || card.id,
-      from: card.stage,
+    const to = canonicalStage(fields.action === 'route-chris' ? card.stage : fields.to);
+    if (!stageKnown(to)) return sendHtml(res, 400, renderPipeline(current.board, viewOptions(current.board, current.loaded, current.cfg, owner, demo, 'That stage is not on the board. Nothing was written.')));
+    const who = card.caseRef || card.name;
+    const label = fields.action === 'route-chris' ? `${who} is now on Chris.` : `${who} moved from ${card.stage} to ${to}.`;
+    if (demo) {
+      bag().moves.push({
+        caseRef: card.caseRef || card.id,
+        from: card.stage,
+        to,
+        owner: fields.action === 'route-chris' ? 'Chris' : undefined,
+        movedBy,
+        at: now,
+        note: fields.action === 'route-chris' ? 'Routed to Chris' : (to === 'parked' ? 'Parked from the desk' : 'Stage move on the demo board'),
+      });
+      const next = await readBoard(env, owner, demo);
+      return sendHtml(res, 200, renderPipeline(next.board, viewOptions(next.board, next.loaded, next.cfg, owner, demo, `${label} Demo board only. No live client row was read or changed.`)));
+    }
+    const saved = await saveBoardMove(current.cfg, globalThis.fetch, {
+      cardKey: card.id,
+      leadId: leadUuid(card),
+      caseRef: caseRefOf(card) || null,
       to,
-      owner: fields.action === 'route-chris' ? 'Chris' : undefined,
-      movedBy,
-      at: now,
-      note: fields.action === 'route-chris' ? 'Routed to Chris' : (to === 'parked' ? 'Parked from the desk' : (demo ? 'Stage move on the demo board' : 'Stage move on the desk')),
+      actor: movedBy,
+      owner: fields.action === 'route-chris' ? 'Chris' : card.owner || null,
+      note: fields.action === 'route-chris' ? 'Routed to Chris' : 'Moved on the deal flow board',
     });
     const next = await readBoard(env, owner, demo);
-    const label = fields.action === 'route-chris' ? `${card.caseRef || card.name} is now on Chris.` : `${card.caseRef || card.name} moved from ${card.stage} to ${to}.`;
-    const banner = demo
-      ? `${label} Demo board only. No live client row was read or changed.`
-      : `${label} Kept on this desk only. No lead row was updated or deleted.`;
-    return sendHtml(res, 200, renderPipeline(next.board, viewOptions(next.board, next.loaded, next.cfg, owner, demo, banner)));
+    const banner = saved.ok
+      ? `${label} Saved. Who, when, from and to are on the stage history.`
+      : (saved.reason === 'schema_pending'
+        ? 'That move was not saved. The board tables are not on the database yet. The card stayed where it was.'
+        : 'That move was not saved. The card stayed where it was.');
+    return sendHtml(res, saved.ok ? 200 : 503, renderPipeline(next.board, viewOptions(next.board, next.loaded, next.cfg, owner, demo, banner)));
   }
   if (!card) return sendHtml(res, 404, renderPipeline(current.board, viewOptions(current.board, current.loaded, current.cfg, owner, demo, 'That card is not on this board. Nothing was sent.')));
   const now = new Date().toISOString();
@@ -240,6 +294,22 @@ async function handleAction(fields, res, env, owner, demo) {
   bag().queue.push(queued);
   card.history.push({ source: 'desk', stage: card.stage, note: `${queued.kind} queued as ${queued.status}. PLACED not called.` });
   return sendHtml(res, 200, renderPipeline(current.board, viewOptions(current.board, current.loaded, current.cfg, owner, demo, `${who} is awaiting Byron approval. Recipients: ${queued.recipients.join(', ')}. Nothing was sent or charged.`)));
+}
+
+async function serveFactFind(res, env, demo, query) {
+  const loaded = await readBoard(env, 'all', demo);
+  const card = flatCards(loaded.board).find((item) => item.id === query.factfind || item.caseRef === query.factfind);
+  const record = !demo && query.factfind ? await fetchFactFindRecord(loaded.cfg, globalThis.fetch, query.factfind) : null;
+  if (!card && !record) return sendHtml(res, 404, renderFactFind(factFindView({ case_ref: query.factfind || '' }), { demo }));
+  const view = factFindView({
+    full_name: card && card.name,
+    email: card && card.email,
+    phone: card && card.phone,
+    case_ref: card && card.caseRef,
+    isTest: !!(card && card.isTest) || !!(record && record.is_test),
+    ...(record || {}),
+  });
+  return sendHtml(res, 200, renderFactFind(view, { demo }));
 }
 
 function queryOf(req) {
@@ -318,6 +388,10 @@ export default async function handler(req, res, deps = {}) {
     if (!session || !await sessionAllows(session, { env })) return sendHtml(res, 401, renderPipelineLogin({ demo }));
     const query = queryOf(req);
     if (query.race) return serveRace(req, res, env, deps, query);
+    if (query.factfind || query.card) {
+      query.factfind = query.factfind || query.card;
+      return serveFactFind(res, env, demo, query);
+    }
     const loaded = await readBoard(env, owner, demo);
     const banner = pageBanner(loaded.loaded, boardCounts(loaded.board, loaded.loaded, demo), loaded.cfg.days, demo);
     return sendHtml(res, 200, renderPipeline(loaded.board, viewOptions(loaded.board, loaded.loaded, loaded.cfg, owner, demo, banner)));
