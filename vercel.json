@@ -220,7 +220,7 @@
     { "source": "/staff/cases/:caseId/export", "destination": "/api/case-export?caseId=:caseId" },
     { "source": "/staff/cases/:caseId", "destination": "/api/case-staff?caseId=:caseId" },
     { "source": "/staff/cases", "destination": "/api/case-staff" },
-    { "source": "/fact-find-demo", "destination": "/engine/fact-find-demo.html" },
+    { "source": "/fact-find-demo", "destination": "/engine/fact-find-demo" },
     { "source": "/f/:slug/:token", "destination": "/api/wa-factfind-link?slug=:slug&token=:token" },
     { "source": "/staff/wa-factfind", "destination": "/api/wa-factfind-assist" },
     { "source": "/apply", "destination": "/fact-find" },
