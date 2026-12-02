@@ -115,6 +115,7 @@ async function modelFor(req, env, deps, session) {
   const actor = access ? await actorFor(session, env, deps) : { ok: false };
   const canWrite = fixtureOn || mayWrite(actor);
   let blocked = '';
+  let loadedPartial = false;
   let board;
   if (fixtureOn) {
     board = stageTitles(presentBoard(fixtureState(false)));
@@ -123,11 +124,14 @@ async function modelFor(req, env, deps, session) {
     const loaded = await loadLive(env, deps.fetch || fetch, access);
     board = stageTitles(loaded.board);
     blocked = loaded.blocked;
+    loadedPartial = loaded.partial === true;
   }
   const bannerParts = [];
+  const counts = `${board.columns.reduce((sum, column) => sum + column.cards.length, 0) + (board.unstaged?.cards.length || 0)} cases and leads. ${(board.tasks || []).length} outstanding tasks.`;
   if (blocked === 'fixture') bannerParts.push('Fixture preview. These cards are not live client rows.');
+  else if (blocked && loadedPartial) bannerParts.push(`${counts} ${blocked}. Those lists are empty because that read failed. Nothing was written.`);
   else if (blocked) bannerParts.push(`Live Supabase data was not read (${blocked}). Nothing was written.`);
-  else bannerParts.push(`${board.columns.reduce((sum, column) => sum + column.cards.length, 0) + (board.unstaged?.cards.length || 0)} cases and leads. ${(board.tasks || []).length} outstanding tasks.`);
+  else bannerParts.push(counts);
   const notice = noticeText(String((req.query && req.query.notice) || new URL(req.url || '/', 'http://localhost').searchParams.get('notice') || ''));
   if (notice) bannerParts.unshift(notice);
   return {

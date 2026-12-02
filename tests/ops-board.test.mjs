@@ -7,6 +7,7 @@ import {
 } from '../lib/ops-board.js';
 import { renderBoard, renderTasks } from '../lib/ops-board-html.js';
 import { handleOpsBoard, resetFixture } from '../api/staff-ops-board.js';
+import { loadLive } from '../lib/ops-board-store.js';
 
 test('known stage values land on the eleven columns and everything else is unstaged', () => {
   assert.equal(columnForStage('lead', 'LOR'), 'lor');
@@ -141,6 +142,30 @@ test('a signed-in fixture session can mark a task done and the row leaves the li
   assert.equal(parsed.display, 'standalone');
   assert.equal(parsed.start_url, '/staff/cockpit/tasks');
   assert.equal(parsed.icons.length, 2);
+});
+
+test('a failed table is named when the other tables return rows', async () => {
+  const env = {
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    SUPABASE_URL: 'https://vgflcrfaudrvrdmxjdtl.supabase.co',
+  };
+  const fetchImpl = async (url) => {
+    const target = String(url);
+    if (target.includes('/case_register')) return { ok: false, status: 500, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => [] };
+  };
+  const loaded = await loadLive(env, fetchImpl, '');
+  assert.equal(loaded.partial, true);
+  assert.match(loaded.blocked, /cases read failed \(500\)/);
+  assert.equal(loaded.board.columns.length, 11);
+});
+
+test('an empty task list still has a mark the phone page can compare', () => {
+  const board = presentBoard({});
+  assert.equal(board.mark, 'none');
+  const html = renderTasks({ board, tasks: [], mark: board.mark, canWrite: false, tomorrow: '2026-12-03', banner: '' });
+  assert.match(html, /data-mark="none"/);
+  assert.match(html, /typeof data.mark==='string'/);
 });
 
 test('vercel routes the board, the task list and the install files ahead of the cockpit', () => {
