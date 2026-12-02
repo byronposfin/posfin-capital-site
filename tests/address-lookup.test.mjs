@@ -388,6 +388,9 @@ describe("fact find address picker", { concurrency: 1 }, () => {
     assert.match(ui.choices.innerHTML, /1 &lt;Sample&gt; &amp; Co/);
     assert.equal(ui.choices.disabled, false);
     assert.ok(ui.choices.size > 1);
+    assert.equal(ui.choices.attrs.hidden, undefined);
+    assert.doesNotMatch(html, /#addressChoices\{position:absolute/);
+    assert.match(ui.message.textContent, /Choose from the list/);
   });
 
   test("shows a loading state, then copies the chosen address and clears its error", async () => {
