@@ -183,6 +183,8 @@ test('an unconfigured worker does not call Telegram or the email provider', asyn
   process.env.FF_ALERT_WORKER_SECRET = secret;
   process.env.LEAD_ALERT_EMAIL = 'false';
   process.env.FF_ALERT_DURABLE = 'false';
+  delete process.env.HIGHLEVEL_PRIVATE_TOKEN;
+  delete process.env.HIGHLEVEL_LOCATION_ID;
   const original = global.fetch;
   global.fetch = async () => { throw Error('must not fetch'); };
   try {
@@ -195,6 +197,7 @@ test('an unconfigured worker does not call Telegram or the email provider', asyn
     assert.equal(status, 200);
     assert.equal(body.telegram, 'not_configured');
     assert.equal(body.email, 'not_configured');
+    assert.equal(body.highlevel, 'not_configured');
     assert.doesNotMatch(JSON.stringify(body), new RegExp(secret));
   } finally {
     global.fetch = original;

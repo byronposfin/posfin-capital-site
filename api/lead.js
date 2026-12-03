@@ -14,6 +14,7 @@ import {validToken, tokenFor} from '../lib/scorecard-access.js';
 
 import { scorecardLink } from '../lib/scorecard-access.js';
 import { isVerifyRequest, SYNTHETIC } from '../lib/verify-request.js';
+import { intakeSyncDecision, queueHighlevelLead } from '../lib/highlevel-leads.js';
 import { google } from 'googleapis';
 import { normalise, pipelineRecord, mapPipelineHeaders, REQUIRED_KEYS } from '../lib/factfind-contract.js';
 
@@ -853,6 +854,14 @@ export default async function handler(req, res) {
       });const result=await response.json();return {chatId,ok:response.ok&&result.ok===true,messageId:result.result?.message_id||null};}catch(e){return {chatId,ok:false,messageId:null};}}));
     }
 
+    try {
+      const decision = intakeSyncDecision(saved, {
+        synthetic, product, data, acceptance: body.highlevel_acceptance === true,
+      });
+      if (decision.action === 'sync') await queueHighlevelLead(decision.lead);
+    } catch (error) {
+      console.error('highlevel_schedule_failed', String(error && error.message || '').slice(0, 120));
+    }
     return res.status(200).json({...saved,resumeToken:tokenFor(saved.leadRef)});
 
   } catch (err) {

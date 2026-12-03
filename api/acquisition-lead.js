@@ -7,6 +7,7 @@
 
 import { google } from 'googleapis';
 import { isVerifyRequest, SYNTHETIC } from '../lib/verify-request.js';
+import { acquisitionLead, queueHighlevelLead } from '../lib/highlevel-leads.js';
 
 const SHEET_ID = '1aqFwX7GabZRLPE3H4cb6OiFYeOmbxms5oKX05HhZksQ';
 const TAB = 'Acquisition Leads';
@@ -149,6 +150,10 @@ export default async function handler(req, res) {
     });
 
     if (!synthetic) await alertByron(d, ref);
+    if (!synthetic) {
+      try { await queueHighlevelLead(acquisitionLead(d, ref, d.highlevel_acceptance === true)); }
+      catch (error) { console.error('highlevel_schedule_failed', String(error && error.message || '').slice(0, 120)); }
+    }
     return res.status(200).json({ ok: true, ref, synthetic });
   } catch (err) {
     console.error('acquisition-lead error', err);

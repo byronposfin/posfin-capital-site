@@ -19,6 +19,8 @@ import {isLand,belowMinimum} from '../lib/ff-land.js';
 //                    Refused on a production deployment (VERCEL_ENV=production).
 //   META_CAPI_ACCESS_TOKEN       optional. Conversions API Lead after a real submit. Unset skips it.
 //   META_CAPI_TEST_EVENT_CODE    optional Meta test_event_code for that Lead.
+//   HIGHLEVEL_PRIVATE_TOKEN      optional. Private Integration token. Unset leaves the save unchanged.
+//   HIGHLEVEL_LOCATION_ID        HighLevel location id. Required with the token. Never committed.
 // Leads backend also sends p_meta: salted SHA-256 of IP and user agent (never raw), utm_*, broker tag (?b=bh|chris),
 // landing path, referrer host, consent text version and form version.
 import crypto from "node:crypto";
@@ -36,6 +38,7 @@ import { buildBrokaSpine } from "../lib/broka-spine.js";
 import { safeMetaLeadFromRequest } from "../lib/meta-capi.js";
 import { propertyExtras, schedulePropertyEnrichment } from "../lib/property-enrichment-schedule.js";
 import { handleFactfindRecovery } from "../lib/factfind-recover.js";
+import { factfindLead, queueHighlevelLead } from "../lib/highlevel-leads.js";
 
 export const maxDuration = 60;
 
@@ -310,6 +313,13 @@ export default async function handler(req, res) {
       skip: testSubmission && !/^[A-Za-z0-9_-]{1,64}$/.test(testCode),
     });
     schedulePropertyEnrichment({ resumeHash: sha(code), reference: r.reference, answers: clean, extras: propertyExtras(body.answers), env: process.env });
+    // HighLevel is queued after the save. A missing token or a CRM error must not change this response.
+    try {
+      await queueHighlevelLead(factfindLead({
+        reference: r.reference, answers: clean, attribution: buildMeta(cfg, req, body),
+        isTest: testSubmission, acceptance: body.highlevel_acceptance === true,
+      }));
+    } catch (error) { console.error("highlevel_schedule_failed", String(error && error.message || "").slice(0, 120)); }
     return send(res, 200, { ok: true, reference: r.reference, submittedAt: r.submitted_at, testMode, alert, emailAlert, sheetAlert, ...(isLand(clean)?{answers:publicLandAnswers(clean),scorecard:clean.land_scorecard}:{}) });
   } catch (e) {
     const code = e instanceof BackendError ? e.code : "server_error";

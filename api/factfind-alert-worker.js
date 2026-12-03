@@ -3,6 +3,7 @@ import {drainAlerts} from '../lib/ff-alert-outbox.js';
 import {drainLeadOps} from '../lib/lead-ops.js';
 import {drainSheet} from '../lib/lead-sheet.js';
 import {drainPropertyEnrichment} from '../lib/property-enrichment-job.js';
+import {drainHighlevel} from '../lib/highlevel-leads.js';
 // Email and the sheet append are attempted even when Telegram is not configured.
 // A channel that is switched off is not a failure. A configured channel that
 // fails, or a staff/SLA/alarm/sheet row still unsent after two minutes, is.
@@ -22,9 +23,12 @@ export default async function handler(req,res){
  const telegramState=telegram&&telegram.error==='alert_worker_not_configured'?'not_configured':telegram&&telegram.ok?'ok':'failed';
  const emailState=email&&email.skipped?'not_configured':email&&email.ok?'ok':'failed';
  const sheetState=sheet&&sheet.skipped?'not_configured':sheet&&sheet.ok?'ok':'failed';
- const ok=telegramState!=='failed'&&emailState!=='failed'&&sheetState!=='failed'&&!(email&&email.overdue)&&!(sheet&&sheet.overdue);
+ let highlevel;
+ try{highlevel=await drainHighlevel(process.env,fetch);}catch{highlevel={ok:false,skipped:false,overdue:false};}
+ const highlevelState=highlevel&&highlevel.skipped?'not_configured':highlevel&&highlevel.ok?'ok':'failed';
+ const ok=telegramState!=='failed'&&emailState!=='failed'&&sheetState!=='failed'&&highlevelState!=='failed'&&!(email&&email.overdue)&&!(sheet&&sheet.overdue)&&!(highlevel&&highlevel.overdue);
  let enrichment='idle';
  try { const drained=await drainPropertyEnrichment({env:process.env,limit:1}); enrichment=drained.ok?(drained.ran>0?'ran':'idle'):'failed'; }
  catch { enrichment='failed'; }
- return reply(ok?200:503,{ok,telegram:telegramState,email:emailState,sheet:sheetState,claimed:email&&email.claimed||0,sent:email&&email.sent||0,alarms:(email&&email.alarms||0)+(sheet&&sheet.alarms||0),escalations:email&&email.escalations||0,sheetSent:sheet&&sheet.sent||0,enrichment});
+ return reply(ok?200:503,{ok,telegram:telegramState,email:emailState,sheet:sheetState,highlevel:highlevelState,claimed:email&&email.claimed||0,sent:email&&email.sent||0,alarms:(email&&email.alarms||0)+(sheet&&sheet.alarms||0),escalations:email&&email.escalations||0,sheetSent:sheet&&sheet.sent||0,highlevelSent:highlevel&&highlevel.sent||0,enrichment});
 }
