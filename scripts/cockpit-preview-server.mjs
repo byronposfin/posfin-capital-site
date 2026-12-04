@@ -10,7 +10,9 @@ import brokaJobs from '../api/broka/jobs.js';
 import elLorDesk from '../api/el-lor-desk.js';
 import seatDesk from '../api/staff-seat.js';
 import lenderIntel from '../api/lender-intel.js';
+import opsBoard from '../api/staff-ops-board.js';
 
+process.env.OPS_BOARD_FIXTURE = '1';
 process.env.COCKPIT_SOURCE = 'preview';
 process.env.COCKPIT_AUTH = 'preview';
 process.env.COCKPIT_PREVIEW_PASSWORD = process.env.COCKPIT_PREVIEW_PASSWORD || 'preview-desk';
@@ -47,10 +49,11 @@ const server = http.createServer(async (req, res) => {
   const livePath = url.pathname === '/staff/cockpit/live';
   const intelPlaced = url.pathname.match(/^\/staff\/cockpit\/lender-intel\/placed\/([^/]+)$/);
   const intelPath = url.pathname === '/staff/cockpit/lender-intel';
+  const opsPath = url.pathname === '/staff/cockpit/board' || url.pathname === '/staff/cockpit/tasks' || url.pathname === '/staff/cockpit/manifest.webmanifest' || url.pathname === '/staff/cockpit/sw.js' || url.pathname === '/staff/cockpit/icon-192.png' || url.pathname === '/staff/cockpit/icon-512.png';
   const pipelinePath = url.pathname === '/staff/cockpit/pipeline' || url.pathname === '/staff/cockpit/pipeline/demo';
   const pipelineRace = url.pathname.match(/^\/staff\/cockpit\/pipeline\/(?:race|eligibility)\/([^/]+)$/);
   const brokaJob = url.pathname === '/api/broka/jobs' || url.pathname === '/staff/cockpit/broka-jobs';
-  if (url.pathname !== '/staff/cockpit' && !spinePath && !pipelinePath && !pipelineRace && !brokaPath && !brokaJob && !livePath && !elPath && !seatPath && !intelPath && !intelPlaced) {
+  if (url.pathname !== '/staff/cockpit' && !opsPath && !spinePath && !pipelinePath && !pipelineRace && !brokaPath && !brokaJob && !livePath && !elPath && !seatPath && !intelPath && !intelPlaced) {
     res.statusCode = 404;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end('This preview server only serves /staff/cockpit.');
@@ -75,7 +78,8 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/staff/cockpit/pipeline/demo') req.query.demo = req.query.demo || '1';
   req.url = url.pathname + url.search;
   try {
-    if (brokaJob) await brokaJobs(req, res);
+    if (opsPath) await opsBoard(req, res);
+    else if (brokaJob) await brokaJobs(req, res);
     else if (intelPath || intelPlaced) await lenderIntel(req, res);
     else if (seatPath) await seatDesk(req, res);
     else if (livePath || elPath) await elLorDesk(req, res);
