@@ -2,3 +2,4 @@ User-agent: *
 Disallow: /case
 Disallow: /staff
 Disallow: /api/case-
+Sitemap: https://posfincapital.com/sitemap.xml

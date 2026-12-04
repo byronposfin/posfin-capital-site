@@ -223,6 +223,7 @@
         if (hidden()) return;
         ensureButton();
         ensureContact();
+        ensureBlogNav();
         place();
       }, 80);
     }
@@ -242,11 +243,107 @@
     }
   }
 
+  function ensureBlogNav() {
+    if (hidden()) return;
+    var path = normalPath();
+    if (/^\/(apply|fact-find)(\/|$)/i.test(path)) return;
+    var marketing = path === "/blog" || path.indexOf("/blog/") === 0;
+    var find = document && typeof document.querySelector === "function" ? function (sel) { return document.querySelector(sel); } : function () { return null; };
+    if (!marketing && find(".nav-links, .footer-links")) marketing = true;
+    if (!marketing) {
+      var top = "";
+      try { top = (document.body && document.body.innerText || "").slice(0, 700); } catch (e) { top = ""; }
+      if (/bridging finance specialists/i.test(top)) marketing = true;
+    }
+    if (!marketing) return;
+    if (!document.getElementById("posfin-blog-nav-style")) {
+      var style = document.createElement("style");
+      style.id = "posfin-blog-nav-style";
+      style.textContent = "a[data-posfin-blog-nav='header']{white-space:nowrap}a[data-posfin-blog-nav='header']:hover,a[data-posfin-blog-nav='footer']:hover{color:#D4A853 !important}";
+      (document.head || document.documentElement).appendChild(style);
+    }
+    var nodes = document.querySelectorAll(".nav-links");
+    for (var n = 0; n < nodes.length; n++) {
+      var nav = nodes[n];
+      if (nav.querySelector('a[href="/blog"]')) continue;
+      var link = document.createElement("a");
+      link.href = "/blog";
+      link.textContent = "Blog";
+      link.setAttribute("data-posfin-blog-nav", "nav");
+      var cta = nav.querySelector("a.cta, a.nav-btn");
+      if (cta) nav.insertBefore(link, cta);
+      else nav.appendChild(link);
+    }
+    var footLinks = document.querySelectorAll(".footer-links");
+    for (var f = 0; f < footLinks.length; f++) {
+      var box = footLinks[f];
+      if (box.querySelector('a[href="/blog"]')) continue;
+      var footLink = document.createElement("a");
+      footLink.href = "/blog";
+      footLink.textContent = "Blog";
+      footLink.setAttribute("data-posfin-blog-nav", "nav");
+      box.appendChild(footLink);
+    }
+    var phones = document.querySelectorAll('a[href="tel:+447365587773"]');
+    for (var p = 0; p < phones.length; p++) {
+      var tel = phones[p];
+      var parent = tel.parentElement;
+      if (!parent || parent.querySelector('a[href="/blog"]')) continue;
+      var rowText = parent.textContent || "";
+      if (rowText.length > 400) continue;
+      var brand = parent.querySelector("img[alt='Posfin Capital']") || /Posfin Capital/i.test(rowText);
+      if (!brand) continue;
+      var headerLink = document.createElement("a");
+      headerLink.href = "/blog";
+      headerLink.textContent = "Blog";
+      headerLink.setAttribute("data-posfin-blog-nav", "header");
+      headerLink.className = "text-[12px] uppercase";
+      headerLink.style.letterSpacing = "0.18em";
+      headerLink.style.color = "rgba(255,255,255,0.78)";
+      headerLink.style.textDecoration = "none";
+      headerLink.style.fontWeight = "500";
+      headerLink.style.marginLeft = "auto";
+      headerLink.style.marginRight = "22px";
+      parent.insertBefore(headerLink, tel);
+    }
+    var footers = document.querySelectorAll("footer");
+    for (var i = 0; i < footers.length; i++) {
+      var footer = footers[i];
+      if (footer.querySelector('a[href="/blog"]')) continue;
+      var rows = footer.querySelectorAll("div");
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        var kids = row.children;
+        if (!kids || kids.length < 2) continue;
+        var copy = null;
+        var warning = null;
+        for (var c = 0; c < kids.length; c++) {
+          var kidText = kids[c].textContent || "";
+          if (kidText.indexOf("All rights reserved") !== -1 && kidText.length < 80) copy = kids[c];
+          if (kidText.indexOf("repossessed") !== -1 && kidText.length < 180) warning = kids[c];
+        }
+        if (!copy || !warning) continue;
+        var footerLink = document.createElement("a");
+        footerLink.href = "/blog";
+        footerLink.textContent = "Blog";
+        footerLink.setAttribute("data-posfin-blog-nav", "footer");
+        footerLink.style.color = "rgba(255,255,255,0.7)";
+        footerLink.style.textDecoration = "none";
+        footerLink.style.fontSize = "12px";
+        footerLink.style.letterSpacing = "0.14em";
+        footerLink.style.textTransform = "uppercase";
+        row.insertBefore(footerLink, warning);
+        break;
+      }
+    }
+  }
+
   function boot() {
     if (hidden()) return;
     ensureStyle();
     ensureButton();
     ensureContact();
+    ensureBlogNav();
     place();
     watch();
   }
