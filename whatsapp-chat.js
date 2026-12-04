@@ -248,7 +248,8 @@
     var path = normalPath();
     if (/^\/(apply|fact-find)(\/|$)/i.test(path)) return;
     var marketing = path === "/blog" || path.indexOf("/blog/") === 0;
-    if (!marketing && document.querySelector(".nav-links, .footer-links")) marketing = true;
+    var find = document && typeof document.querySelector === "function" ? function (sel) { return document.querySelector(sel); } : function () { return null; };
+    if (!marketing && find(".nav-links, .footer-links")) marketing = true;
     if (!marketing) {
       var top = "";
       try { top = (document.body && document.body.innerText || "").slice(0, 700); } catch (e) { top = ""; }
