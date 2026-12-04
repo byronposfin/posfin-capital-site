@@ -71,6 +71,11 @@
       "source": "/speed-desk",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/bank-bridge",
+      "destination": "/bridging-finance",
+      "permanent": true
     }
   ],
   "headers": [
