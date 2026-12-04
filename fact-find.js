@@ -88,7 +88,7 @@ const fmt = v => { const n=money(v); return n===null ? "Not sure" : Number.isFin
 function teamFaces(surface){
   const disclose = surface === "consent";
   const people=[
-    ["/assets/team/lizzie.webp", disclose ? "Lizzie, Posfin's AI assistant" : "Lizzie at Posfin Capital", disclose ? "Lizzie, AI assistant" : "Lizzie"],
+    ["/assets/team/lizzie.webp", disclose ? "Lizzie, Byron's assistant" : "Lizzie at Posfin Capital", disclose ? "Lizzie, Byron's assistant" : "Lizzie"],
     ["/assets/team/byron.webp","Byron, senior broker at Posfin Capital","Byron, senior broker"],
     ["/assets/team/chris.webp","Chris, senior broker at Posfin Capital","Chris, senior broker"]
   ];
