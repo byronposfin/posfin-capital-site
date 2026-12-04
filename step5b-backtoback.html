@@ -8,7 +8,7 @@
   ║  DROP-IN INSTRUCTIONS FOR ALI:                               ║
   ║                                                              ║
   ║  This screen replaces Step 5 when the borrower has           ║
-  ║  BOTH a Speed Loan AND a Main Loan selected.                 ║
+  ║  BOTH a Equitable Charge Loan AND a Main Loan selected.                 ║
   ║                                                              ║
   ║  Trigger logic (in apply-now.html showStep / nextStep):      ║
   ║    if (formData.backToBack && step === 5) {                  ║
@@ -24,7 +24,7 @@
   ║      mainLender: 'Somo'   // lender name                     ║
   ║    };                                                        ║
   ║                                                              ║
-  ║  Speed loan is calculated client-side using KPC formula:     ║
+  ║  Equitable charge loan is calculated client-side using KPC formula:     ║
   ║    gross = net + (net × 0.12) + (net × 0.025 × 3) + 1200    ║
   ║                                                              ║
   ║  Buffer rule: main_net − speed_gross ≥ £10,000               ║
@@ -115,7 +115,7 @@
    Built: 27 Apr 2026
    ══════════════════════════════════════════════════════════ */
 
-/* ── Speed loan size toggle ── */
+/* ── Equitable charge loan size toggle ── */
 .b2b-size-toggle {
   display: flex;
   gap: 0.5rem;
@@ -180,7 +180,7 @@
   margin-bottom: 0.6rem;
 }
 
-/* ── Speed Loan panel — teal border ── */
+/* ── Equitable Charge Loan panel — teal border ── */
 .b2b-panel-speed {
   border: 1px solid rgba(44,181,172,0.4);
   box-shadow: 0 0 24px rgba(44,181,172,0.06), 0 4px 20px rgba(0,0,0,0.25);
@@ -450,17 +450,17 @@
 <!-- ═══ STEP 5B FORM STEP ═══ -->
 <div class="form-step" data-step="5b" id="b2bStep">
 
-  <div class="capture-badge">✓ Speed Loan + Main Loan confirmed</div>
+  <div class="capture-badge">✓ Equitable Charge Loan + Main Loan confirmed</div>
   <div class="form-step-title">Your Back-to-Back Summary</div>
-  <div class="form-step-sub">Your Speed Loan releases immediately. Your Main Loan repays it and releases additional funds.</div>
+  <div class="form-step-sub">Your Equitable Charge Loan releases immediately. Your Main Loan repays it and releases additional funds.</div>
 
   <!-- ════════════════════════════════════════
-       PANEL 1 — SPEED LOAN (teal border)
+       PANEL 1 — EQUITABLE CHARGE LOAN (teal border)
        ════════════════════════════════════════ -->
   <div class="b2b-panel b2b-panel-speed" id="b2bSpeedPanel">
     <div class="b2b-panel-head">
-      <div class="b2b-eyebrow" style="color: var(--teal);">⚡ SPEED LOAN — IMMEDIATE</div>
-      <div class="b2b-product-name">Speed Loan</div>
+      <div class="b2b-eyebrow" style="color: var(--teal);">⚡ EQUITABLE CHARGE LOAN — IMMEDIATE</div>
+      <div class="b2b-product-name">Equitable Charge Loan</div>
 
       <!-- Size toggle -->
       <div>
@@ -533,7 +533,7 @@
       </div>
       <div class="b2b-divider"></div>
       <div class="b2b-row">
-        <span class="b2b-lbl">Automatically repays Speed Loan</span>
+        <span class="b2b-lbl">Automatically repays Equitable Charge Loan</span>
         <span class="b2b-val minus" id="b2bDeductsSpeed">−£90,825</span>
       </div>
       <div class="b2b-divider"></div>
@@ -560,7 +560,7 @@
       <span>Combined Facility Summary</span>
     </div>
     <div class="b2b-total-row">
-      <span class="b2b-total-lbl">⚡ Speed Loan net (today)</span>
+      <span class="b2b-total-lbl">⚡ Equitable Charge Loan net (today)</span>
       <span class="b2b-total-val teal-text" id="b2bSumSpeed" style="color:var(--teal);">£75,000</span>
     </div>
     <div class="b2b-total-row">
@@ -573,7 +573,7 @@
       <span class="b2b-total-big-val" id="b2bSumTotal">£194,175</span>
     </div>
     <div class="b2b-timeline-note">
-      <span>⚡ Speed Loan</span> in 3–5 working days&nbsp;&nbsp;·&nbsp;&nbsp;
+      <span>⚡ Equitable Charge Loan</span> in 3–5 working days&nbsp;&nbsp;·&nbsp;&nbsp;
       <span>🏗 Main Loan</span> in 10–15 working days
     </div>
   </div>
@@ -582,7 +582,7 @@
        DISCLAIMER
        ════════════════════════════════════════ -->
   <div class="b2b-disclaimer" id="b2bDisclaimer">
-    The Speed Loan gross repayment (<strong id="b2bDisclaimerAmt">£90,825</strong>) will be deducted from your Main Loan net release on Day 1. You must ensure sufficient equity exists to support both facilities simultaneously. Both loans are secured charges against the property. Subject to valuation, credit check, and lender underwriting. FCA Authorised · FRN 913022.
+    The Equitable Charge Loan gross repayment (<strong id="b2bDisclaimerAmt">£90,825</strong>) will be deducted from your Main Loan net release on Day 1. You must ensure sufficient equity exists to support both facilities simultaneously. Both loans are secured charges against the property. Subject to valuation, credit check, and lender underwriting. FCA Authorised · FRN 913022.
   </div>
 
   <!-- ════════════════════════════════════════
@@ -601,7 +601,7 @@
   <!-- ── Footnote ── -->
   <div style="padding:0.8rem 1rem;border:1px solid rgba(255,255,255,0.05);border-radius:4px;background:rgba(255,255,255,0.01);font-size:0.73rem;color:var(--gray);line-height:1.65;margin-bottom:1.5rem;">
     <strong style="color:var(--white);">Indicative figures only.</strong>
-    These calculations are based on your inputs. Exact terms are confirmed once your application is submitted to the lender — typically within 24 hours. The Speed Loan gross redemption amount is calculated using the KPC formula (net + 12% facility fee + 7.5% interest + £1,200 legals). Subject to valuation, underwriting, and final lender approval.
+    These calculations are based on your inputs. Exact terms are confirmed once your application is submitted to the lender — typically within 24 hours. The Equitable Charge Loan gross redemption amount is calculated using the KPC formula (net + 12% facility fee + 7.5% interest + £1,200 legals). Subject to valuation, underwriting, and final lender approval.
     <div style="margin-top:0.5rem;color:var(--neon-pink);border-left:2px solid rgba(255,45,155,0.3);padding-left:0.6rem;">
       💡 Posfin may be able to cover processing costs on select deals — ask us about eligibility.
     </div>
@@ -647,7 +647,7 @@
 
   /* ── State ── */
   var state = {
-    speedNet:  75000,    // currently selected speed loan size
+    speedNet:  75000,    // currently selected equitable charge loan size
     mainGross: 280000,   // from Step 5 main loan selection
     mainNet:   210000,   // from Step 5 main loan selection
     mainRate:  '0.85%/month',
@@ -705,7 +705,7 @@
 
     if (buffer < BUFFER_MIN) {
       bufEl.className = 'b2b-buffer b2b-visible warn';
-      bufTxt.innerHTML = '⚠️ <strong>Buffer too small.</strong> Reduce Speed Loan size or increase Main Loan amount. The Main Loan net release must exceed the Speed Loan gross repayment by at least <strong>£10,000</strong> to cover legal costs and contingency. Current shortfall: <strong>' + fmt(BUFFER_MIN - buffer) + '</strong>.';
+      bufTxt.innerHTML = '⚠️ <strong>Buffer too small.</strong> Reduce Equitable Charge Loan size or increase Main Loan amount. The Main Loan net release must exceed the Equitable Charge Loan gross repayment by at least <strong>£10,000</strong> to cover legal costs and contingency. Current shortfall: <strong>' + fmt(BUFFER_MIN - buffer) + '</strong>.';
       /* Block the lock button */
       var lockBtn = el('b2bStripeBtn');
       lockBtn.setAttribute('disabled', 'disabled');

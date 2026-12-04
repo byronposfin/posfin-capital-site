@@ -94,7 +94,7 @@
 /* ══════════════════════════════════════════════════════════
    STEP 5 · YOUR LIVE QUOTE  ·  Posfin Capital
    All rules prefixed .q5- to avoid collisions with existing CSS
-   Main Loan only - Speed Loan removed 27 Apr 2026
+   Main Loan only - Equitable Charge Loan removed 27 Apr 2026
    ══════════════════════════════════════════════════════════ */
 
 /* ── Pre-qualifying question ── */
@@ -726,9 +726,9 @@
      ═══════════════════════════════════════════════════════════ -->
 <div class="form-step" data-step="5" id="q5Step">
 
-  <!-- ── Back-to-Back Buffer Warning (shown if backToBack or speed loan detected) ── -->
+  <!-- ── Back-to-Back Buffer Warning (shown if backToBack or equitable charge loan detected) ── -->
   <div class="q5-b2b-warning" id="q5B2BWarning">
-    ⚠️ <strong>Structural Covenant (The Buffer Rule):</strong> The Main Loan net release on Day 1 must exceed your Speed Loan gross redemption by a minimum of <strong>£10,000</strong>. This liquidity buffer is non-negotiable. Reduce your Speed Loan allocation to clear the covenant.
+    ⚠️ <strong>Structural Covenant (The Buffer Rule):</strong> The Main Loan net release on Day 1 must exceed your Equitable Charge Loan gross redemption by a minimum of <strong>£10,000</strong>. This liquidity buffer is non-negotiable. Reduce your Equitable Charge Loan allocation to clear the covenant.
   </div>
 
   <!-- ── Pre-qualifying question ── -->
@@ -1359,7 +1359,7 @@
       /* If API returns no Main Loan products (loan under the usual main-loan threshold), show helpful message */
       if (!quotes || quotes.length === 0) {
         hideEl(el('q5Loading'));
-        q5ShowError('Main Loan facilities can be structured from £26,000 where the lender route fits. For smaller, urgent cases, our Speed Loan is available in 3-5 days with no valuation required. Speak with Byron or Chris to discuss your options.');
+        q5ShowError('Main Loan facilities can be structured from £26,000 where the lender route fits. For smaller, urgent cases, our Equitable Charge Loan is available in 3-5 days with no valuation required. Speak with Byron or Chris to discuss your options.');
         return;
       }
       if (quotes.length === 1) {
