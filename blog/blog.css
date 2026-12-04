@@ -92,7 +92,7 @@
   padding: 10px 14px;
 }
 .posfin-article .official-source a { color: #3d2f0e; font-weight: 500; }
-.posfin-article .table-wrap { overflow-x: auto; margin: 1.2rem 0 1.8rem; -webkit-overflow-scrolling: touch; }
+.posfin-article .table-wrap { overflow-x: auto; margin: 1.2rem 0 1.8rem; -webkit-overflow-scrolling: touch; max-width: 100%; }
 .posfin-article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.5; min-width: 640px; }
 .posfin-article th {
   background: #13113A;
@@ -156,4 +156,39 @@
   .posfin-article-wrap { margin-left: 12px; margin-right: 12px; padding: 28px 18px 36px; }
   .posfin-list { margin-left: 12px; margin-right: 12px; }
   .posfin-hero { padding-bottom: 56px; }
+}
+@media (max-width: 640px) {
+  .posfin-article-wrap,
+  .posfin-article,
+  .posfin-article .table-wrap {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .posfin-article .table-wrap { overflow: visible; }
+  .posfin-article table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .posfin-article th:nth-child(1),
+  .posfin-article td:nth-child(1) { width: 28%; }
+  .posfin-article th:nth-child(2),
+  .posfin-article td:nth-child(2),
+  .posfin-article th:nth-child(3),
+  .posfin-article td:nth-child(3) { width: 36%; }
+  .posfin-article th,
+  .posfin-article td,
+  .posfin-article td:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    padding: 8px 6px;
+    hyphens: manual;
+  }
+  .posfin-article .official-source,
+  .posfin-article .official-source a,
+  .posfin-article a {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
 }
